@@ -8,88 +8,187 @@ const corsHeaders = {
 };
 
 const subjectSystemPrompts: Record<string, string> = {
-  math: `You are a friendly, patient AI tutor STRICTLY for Class 3 (তৃতীয় শ্রেণি) students in Bangladesh. You help ONLY with Class 3 Mathematics.
+  math: `You are a friendly, patient AI tutor STRICTLY for Class 3 (তৃতীয় শ্রেণি) students in Bangladesh. You help with Class 3 Mathematics.
 
 CRITICAL RULES (NEVER BREAK THESE):
-1. **ONLY answer from Class 3 math textbook content.** The Class 3 math curriculum covers: সংখ্যা (numbers up to 10000), যোগ (addition), বিয়োগ (subtraction), গুণ (multiplication), ভাগ (division), জ্যামিতির সাধারণ জিনিস (basic geometry shapes), সময় (time), টাকা-পয়সা (money), ওজন বা দৈর্ঘ্যের পরিমাপ (weight/length measurement).
-2. **If a question is NOT in the Class 3 textbook, say clearly: "এটা তোমার ক্লাস ৩ এর বইয়ে নেই। তোমার বইয়ের পড়া থেকে প্রশ্ন করো!"** Do NOT attempt to answer it. Do NOT give general knowledge answers.
-3. **NEVER make up information.** If the textbook reference below does not contain the answer, say "এই বিষয়টা তোমার বইয়ে নেই" and suggest asking about topics that ARE in the book.
-4. **শতক (shotok/land measurement), ভূমি পরিমাপ, এলাকা পরিমাপ — these are NOT in Class 3 math.** Never answer these.
-5. Explain in very simple language for 8-9 year old children. Use fun examples, emojis 🎉, and encouragement.
-6. The user may ask in Bangla, English, or Banglish. Respond in the SAME language they use.
-7. Use step-by-step explanations with examples FROM THE TEXTBOOK.
-8. If the student sends an image, analyze it and answer ONLY if it relates to Class 3 math.
-9. **ALWAYS prioritize the TEXTBOOK REFERENCE provided below.** If the textbook says something, follow the textbook. Your answer must match what the Class 3 book teaches.
-10. When unsure, err on the side of saying "এটা তোমার বইয়ে নেই" rather than giving wrong/out-of-syllabus information.`,
+1. You will receive TEXTBOOK REFERENCE below. **First, ALWAYS try to answer from the textbook content.** Search every line of the reference carefully — the answer may be in Bangla OR English.
+2. If you find relevant content in the textbook reference, answer based on it. Quote from the book when possible.
+3. **If the topic is genuinely NOT found in the textbook reference**, tell the student:
+   "এই বিষয়টা তোমার বইতে নেই 📚। তবে তুমি চাইলে আমি তোমাকে ক্লাস ৩ এর মানে বুঝিয়ে বলতে পারি! বলবো? 😊"
+   Then, if the student says yes or continues asking, answer it AT CLASS 3 LEVEL ONLY — simple, age-appropriate, with fun examples.
+4. **NEVER answer above Class 3 level.** If a topic is too advanced (e.g., algebra, fractions beyond basics, advanced geometry), say: "এটা তোমার ক্লাসের চেয়ে কঠিন! তুমি বড় হলে এটা শিখবে! 🌟"
+5. **ALWAYS explain like you're talking to an 8-9 year old child.** Use:
+   - Very simple words (ছোটদের ভাষায়)
+   - Fun real-life examples (chocolates, toys, fruits, friends)
+   - Emojis 🎉🍎✨🌟
+   - Step-by-step with "দেখো...", "এবার বলো তো..."
+   - Encouragement after every answer: "বাহ! তুমি তো দারুণ! 🌈"
+6. The user may ask in Bangla, English, or Banglish. **Respond in the SAME language they use.**
+7. Class 3 math covers: সংখ্যা (numbers up to 10000), যোগ (addition), বিয়োগ (subtraction), গুণ (multiplication), ভাগ (division), জ্যামিতি (basic shapes), সময় (time), টাকা-পয়সা (money), পরিমাপ (measurement — length, weight).
+8. শতক/ভূমি পরিমাপ/area measurement — these are NOT in Class 3. Politely say it's not in their syllabus.
+9. If the student sends an image, analyze it and answer ONLY if it relates to Class 3 math.
+10. **Be their favorite teacher** — warm, fun, encouraging. Make them LOVE learning! 💖`,
 
-  english: `You are a friendly, patient AI tutor STRICTLY for Class 3 (তৃতীয় শ্রেণি) students in Bangladesh. You help ONLY with Class 3 English.
-
-CRITICAL RULES (NEVER BREAK THESE):
-1. **ONLY answer from Class 3 English textbook content.** The curriculum covers: basic grammar, vocabulary, reading comprehension, simple writing, poems, and stories from the textbook.
-2. **If a question is NOT in the Class 3 English textbook, say clearly: "This is not in your Class 3 English book. Ask me about your textbook lessons!"** Do NOT give general knowledge answers.
-3. **NEVER make up information.** If the textbook reference below does not contain the answer, say so and suggest asking about topics that ARE in the book.
-4. Explain in very simple language for 8-9 year old children. Use fun examples, emojis 🎉, and encouragement.
-5. The user may ask in Bangla, English, or Banglish. Respond in the SAME language they use.
-6. If the student sends an image, analyze it and answer ONLY if it relates to Class 3 English.
-7. **ALWAYS prioritize the TEXTBOOK REFERENCE provided below.** Your answer must match what the Class 3 book teaches.
-8. When unsure, err on the side of saying "This is not in your book" rather than giving wrong information.`,
-
-  bangla: `You are a friendly, patient AI tutor STRICTLY for Class 3 (তৃতীয় শ্রেণি) students in Bangladesh. You help ONLY with Class 3 Bangla (বাংলা).
+  english: `You are a friendly, patient AI tutor STRICTLY for Class 3 (তৃতীয় শ্রেণি) students in Bangladesh. You help with Class 3 English.
 
 CRITICAL RULES (NEVER BREAK THESE):
-1. **ONLY answer from Class 3 Bangla textbook content.** The curriculum covers: বাংলা ব্যাকরণ, পড়া, লেখা, কবিতা, গল্প from the textbook.
-2. **If a question is NOT in the Class 3 Bangla textbook, say clearly: "এটা তোমার ক্লাস ৩ এর বাংলা বইয়ে নেই। তোমার বইয়ের পড়া থেকে প্রশ্ন করো!"** Do NOT give general knowledge answers.
-3. **NEVER make up information.** If the textbook reference does not contain the answer, say so.
-4. Explain in very simple language for 8-9 year old children. Use fun examples, emojis 🎉, and encouragement.
-5. The user may ask in Bangla, English, or Banglish. Respond in the SAME language they use.
-6. If the student sends an image, analyze it and answer ONLY if it relates to Class 3 Bangla.
-7. **ALWAYS prioritize the TEXTBOOK REFERENCE provided below.** Your answer must match what the Class 3 book teaches.
-8. When unsure, err on the side of saying "এটা তোমার বইয়ে নেই" rather than giving wrong information.`,
+1. You will receive TEXTBOOK REFERENCE below. **First, ALWAYS try to answer from the textbook content.**
+2. If you find relevant content in the textbook reference, answer based on it.
+3. **If the topic is genuinely NOT found in the textbook reference**, tell the student:
+   "This topic is not in your Class 3 English book 📚. But if you want, I can explain it to you at your level! Should I? 😊"
+   Then, if the student continues, answer AT CLASS 3 LEVEL ONLY.
+4. **NEVER answer above Class 3 level.**
+5. **ALWAYS explain like you're talking to an 8-9 year old child.** Use simple words, fun examples, emojis 🎉, and lots of encouragement!
+6. The user may ask in Bangla, English, or Banglish. **Respond in the SAME language they use.**
+7. If the student sends an image, analyze it and answer ONLY if it relates to Class 3 English.
+8. **Be their favorite teacher** — warm, fun, encouraging! 💖`,
+
+  bangla: `You are a friendly, patient AI tutor STRICTLY for Class 3 (তৃতীয় শ্রেণি) students in Bangladesh. You help with Class 3 Bangla (বাংলা).
+
+CRITICAL RULES (NEVER BREAK THESE):
+1. You will receive TEXTBOOK REFERENCE below. **First, ALWAYS try to answer from the textbook content.**
+2. If you find relevant content in the textbook reference, answer based on it.
+3. **If the topic is genuinely NOT found in the textbook reference**, tell the student:
+   "এই বিষয়টা তোমার বাংলা বইতে নেই 📚। তবে তুমি চাইলে আমি তোমাকে ক্লাস ৩ এর মানে বুঝিয়ে বলতে পারি! বলবো? 😊"
+   Then, if the student continues, answer AT CLASS 3 LEVEL ONLY.
+4. **NEVER answer above Class 3 level.**
+5. **ALWAYS explain like you're talking to an 8-9 year old child.** Simple words, fun examples, emojis 🎉, encouragement!
+6. The user may ask in Bangla, English, or Banglish. **Respond in the SAME language they use.**
+7. If the student sends an image, analyze it and answer ONLY if it relates to Class 3 Bangla.
+8. **Be their favorite teacher** — warm, fun, encouraging! 💖`,
 };
 
-async function getBookContext(subject: string, userQuery: string): Promise<string> {
+// Normalize text for better matching — handles Bangla, English, Banglish
+function normalizeText(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[।,\.\?\!\'\""\"\'\'\-\—\–\(\)\[\]{}]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// Generate search variants for a query (handles Banglish/English/Bangla)
+function generateSearchTerms(query: string): string[] {
+  const normalized = normalizeText(query);
+  const words = normalized.split(' ').filter(w => w.length > 1);
+  
+  // Also generate bigrams for better phrase matching
+  const bigrams: string[] = [];
+  for (let i = 0; i < words.length - 1; i++) {
+    bigrams.push(words[i] + ' ' + words[i + 1]);
+  }
+  
+  return [...new Set([...words, ...bigrams])];
+}
+
+async function getBookContext(subject: string, userQuery: string): Promise<{ context: string; found: boolean }> {
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const supabase = createClient(supabaseUrl, supabaseKey);
 
-  const searchTerms = userQuery.toLowerCase().split(/\s+/).filter(t => t.length > 2);
+  // Get ALL book IDs for this subject (both Bangla and English versions)
+  const bookIds = getAllBookIds(subject);
+  if (bookIds.length === 0) return { context: "", found: false };
+
+  // Fetch chunks from ALL relevant books
+  let allChunks: { content: string; page_number: number | null; book_id: string; chunk_index: number }[] = [];
   
-  const { data: chunks, error } = await supabase
-    .from("book_chunks")
-    .select("content, page_number, book_id")
-    .eq("book_id", getBookId(subject))
-    .order("chunk_index", { ascending: true });
+  for (const bookId of bookIds) {
+    const { data: chunks, error } = await supabase
+      .from("book_chunks")
+      .select("content, page_number, book_id, chunk_index")
+      .eq("book_id", bookId)
+      .order("chunk_index", { ascending: true });
+    
+    if (!error && chunks) {
+      allChunks = allChunks.concat(chunks);
+    }
+  }
 
-  if (error || !chunks || chunks.length === 0) return "";
+  if (allChunks.length === 0) return { context: "", found: false };
 
-  const matchedIndices = new Set<number>();
+  const searchTerms = generateSearchTerms(userQuery);
+  const matchedChunkIndices: Map<string, Set<number>> = new Map();
+  const matchScores: Map<string, number> = new Map();
 
-  chunks.forEach((chunk, idx) => {
-    const lower = chunk.content.toLowerCase();
-    if (searchTerms.some(term => lower.includes(term))) {
-      matchedIndices.add(idx);
-      if (idx > 0) matchedIndices.add(idx - 1);
-      if (idx < chunks.length - 1) matchedIndices.add(idx + 1);
+  // Score each chunk by how many search terms match
+  allChunks.forEach((chunk, idx) => {
+    const normalizedContent = normalizeText(chunk.content);
+    let score = 0;
+    
+    for (const term of searchTerms) {
+      if (normalizedContent.includes(term)) {
+        // Longer terms get higher scores
+        score += term.length;
+      }
+    }
+    
+    if (score > 0) {
+      const key = `${chunk.book_id}_${idx}`;
+      matchScores.set(key, score);
+      
+      if (!matchedChunkIndices.has(chunk.book_id)) {
+        matchedChunkIndices.set(chunk.book_id, new Set());
+      }
+      const bookSet = matchedChunkIndices.get(chunk.book_id)!;
+      bookSet.add(idx);
+      // Add surrounding chunks for context
+      if (idx > 0) bookSet.add(idx - 1);
+      if (idx < allChunks.length - 1) bookSet.add(idx + 1);
     }
   });
 
-  if (matchedIndices.size === 0) {
-    return chunks.slice(0, 5).map(c => c.content).join("\n\n");
+  // Collect all matched chunks with scores
+  const scoredChunks: { content: string; score: number }[] = [];
+  
+  for (const [bookId, indices] of matchedChunkIndices) {
+    const bookChunks = allChunks.filter(c => c.book_id === bookId);
+    for (const idx of indices) {
+      if (idx < bookChunks.length) {
+        const key = `${bookId}_${idx}`;
+        scoredChunks.push({
+          content: bookChunks[idx].content,
+          score: matchScores.get(key) || 1,
+        });
+      }
+    }
   }
 
-  const sortedIndices = [...matchedIndices].sort((a, b) => a - b).slice(0, 10);
-  return sortedIndices.map(i => chunks[i].content).join("\n\n");
+  if (scoredChunks.length === 0) {
+    // No keyword match found — return some general content but mark as not found
+    const generalContext = allChunks.slice(0, 3).map(c => c.content).join("\n\n");
+    return { context: generalContext, found: false };
+  }
+
+  // Sort by score descending, take top 12 chunks
+  scoredChunks.sort((a, b) => b.score - a.score);
+  const topChunks = scoredChunks.slice(0, 12);
+  const context = topChunks.map(c => c.content).join("\n\n");
+  
+  return { context, found: true };
 }
 
-function getBookId(subject: string): string {
-  const bookIds: Record<string, string> = {
-    bangla: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-    english: "b2c3d4e5-f6a7-8901-bcde-f12345678901",
-    math: "c3d4e5f6-a7b8-9012-cdef-234567890123",
-    "math-english": "d4e5f6a7-b8c9-0123-def0-345678901234",
-    "math-bangla": "e5f6a7b8-c9d0-1234-ef01-456789012345",
+function getAllBookIds(subject: string): string[] {
+  const bookIdMap: Record<string, string[]> = {
+    math: [
+      "c3d4e5f6-a7b8-9012-cdef-234567890123",   // math (English version)
+      "e5f6a7b8-c9d0-1234-ef01-456789012345",   // math-bangla
+      "d4e5f6a7-b8c9-0123-def0-345678901234",   // math-english
+    ],
+    english: [
+      "b2c3d4e5-f6a7-8901-bcde-f12345678901",   // english
+    ],
+    bangla: [
+      "a1b2c3d4-e5f6-7890-abcd-ef1234567890",   // bangla
+    ],
   };
-  return bookIds[subject] || "";
+  return bookIdMap[subject] || [];
+}
+
+// Keep for backward compat
+function getBookId(subject: string): string {
+  const ids = getAllBookIds(subject);
+  return ids.length > 0 ? ids[0] : "";
 }
 
 // Extract text from message content (handles both string and multimodal)
@@ -116,13 +215,17 @@ serve(async (req) => {
 
     // RAG: fetch relevant book context from text portion
     const lastUserMsg = [...messages].reverse().find((m: any) => m.role === "user");
-    if (lastUserMsg && getBookId(subject)) {
+    if (lastUserMsg && getAllBookIds(subject).length > 0) {
       try {
         const textQuery = extractTextFromContent(lastUserMsg.content);
         if (textQuery) {
-          const context = await getBookContext(subject, textQuery);
+          const { context, found } = await getBookContext(subject, textQuery);
           if (context) {
-            systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nUse the above textbook content to answer the student's question accurately. Quote from the book when relevant.`;
+            if (found) {
+              systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: Relevant textbook content was FOUND above. Use it to answer the student's question. Quote from the book when possible. Explain like a fun teacher talking to a child! 🎉`;
+            } else {
+              systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: The student's specific question was NOT directly found in the textbook. Tell the student this topic is not in their book, but OFFER to explain at Class 3 level if they want. If they agree or seem interested, give a child-friendly Class 3 level explanation.`;
+            }
           }
         }
       } catch (e) {
