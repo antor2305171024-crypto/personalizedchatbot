@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import banglaCover from "@/assets/bangla-book-cover.png";
 import englishCover from "@/assets/english-book-cover.png";
 import mathCover from "@/assets/math-book-cover.png";
+import mathCoverEn from "@/assets/math-book-cover-en.png";
 
 const subjects = {
   bangla: [
@@ -13,7 +14,7 @@ const subjects = {
     { id: "bangla", emoji: "📖", name: "বাংলা", color: "from-kid-green to-kid-cyan", cover: banglaCover },
   ],
   english: [
-    { id: "math", emoji: "🔢", name: "Mathematics", color: "from-kid-orange to-kid-yellow", cover: mathCover },
+    { id: "math", emoji: "🔢", name: "Mathematics", color: "from-kid-orange to-kid-yellow", cover: mathCoverEn },
     { id: "english", emoji: "🔤", name: "English", color: "from-kid-blue to-kid-cyan", cover: englishCover },
     { id: "bangla", emoji: "📖", name: "Bangla", color: "from-kid-green to-kid-cyan", cover: banglaCover },
   ],
