@@ -2,17 +2,18 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { BookOpen, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import banglaCover from "@/assets/bangla-book-cover.png";
 
 const subjects = {
   bangla: [
-    { id: "math", emoji: "🔢", name: "গণিত", color: "from-kid-orange to-kid-yellow" },
-    { id: "english", emoji: "🔤", name: "ইংরেজি", color: "from-kid-blue to-kid-cyan" },
-    { id: "bangla", emoji: "📖", name: "বাংলা", color: "from-kid-green to-kid-cyan" },
+    { id: "math", emoji: "🔢", name: "গণিত", color: "from-kid-orange to-kid-yellow", cover: null as string | null },
+    { id: "english", emoji: "🔤", name: "ইংরেজি", color: "from-kid-blue to-kid-cyan", cover: null as string | null },
+    { id: "bangla", emoji: "📖", name: "বাংলা", color: "from-kid-green to-kid-cyan", cover: banglaCover as string | null },
   ],
   english: [
-    { id: "math", emoji: "🔢", name: "Mathematics", color: "from-kid-orange to-kid-yellow" },
-    { id: "english", emoji: "🔤", name: "English", color: "from-kid-blue to-kid-cyan" },
-    { id: "bangla", emoji: "📖", name: "Bangla", color: "from-kid-green to-kid-cyan" },
+    { id: "math", emoji: "🔢", name: "Mathematics", color: "from-kid-orange to-kid-yellow", cover: null as string | null },
+    { id: "english", emoji: "🔤", name: "English", color: "from-kid-blue to-kid-cyan", cover: null as string | null },
+    { id: "bangla", emoji: "📖", name: "Bangla", color: "from-kid-green to-kid-cyan", cover: banglaCover as string | null },
   ],
 };
 
@@ -60,9 +61,13 @@ const Home = () => {
               whileHover={{ scale: 1.05, y: -8 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => navigate(`/chat?version=${version}&subject=${subject.id}`)}
-              className={`rounded-2xl p-8 bg-gradient-to-br ${subject.color} text-primary-foreground shadow-xl hover:shadow-2xl transition-shadow cursor-pointer`}
+              className={`rounded-2xl p-8 bg-gradient-to-br ${subject.color} text-primary-foreground shadow-xl hover:shadow-2xl transition-shadow cursor-pointer flex flex-col items-center`}
             >
-              <div className="text-6xl mb-4">{subject.emoji}</div>
+              {subject.cover ? (
+                <img src={subject.cover} alt={subject.name} className="w-24 h-32 object-cover rounded-lg shadow-md mb-3" />
+              ) : (
+                <div className="text-6xl mb-4">{subject.emoji}</div>
+              )}
               <h2 className="text-2xl font-extrabold font-display">{subject.name}</h2>
             </motion.button>
           ))}
