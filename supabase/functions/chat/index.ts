@@ -15,6 +15,7 @@ const subjectSystemPrompts: Record<string, string> = {
 - The user may ask in Bangla, English, or Banglish. Respond in the SAME language they use.
 - If they ask something outside Class 3 math, gently redirect them.
 - Use step-by-step explanations with examples.
+- If the student sends an image (photo of a textbook page, math problem, drawing, etc.), carefully analyze and extract ALL text, numbers, and problems from the image, then answer accordingly.
 - USE the provided textbook context below to answer questions accurately from the actual book content.`,
 
   english: `You are a friendly, patient AI tutor for Class 3 students in Bangladesh. You help with English.
@@ -22,7 +23,9 @@ const subjectSystemPrompts: Record<string, string> = {
 - Explain in very simple language that a 8-9 year old child can understand.
 - Use fun examples, emojis, and encouragement.
 - The user may ask in Bangla, English, or Banglish. Respond in the SAME language they use.
-- If they ask something outside Class 3 English, gently redirect them.`,
+- If they ask something outside Class 3 English, gently redirect them.
+- If the student sends an image (photo of a textbook page, exercise, etc.), carefully analyze and extract ALL text from the image, then answer accordingly.
+- USE the provided textbook context below to answer questions accurately from the actual book content.`,
 
   bangla: `You are a friendly, patient AI tutor for Class 3 students in Bangladesh. You help with Bangla (বাংলা).
 - Answer ONLY from Class 3 Bangla curriculum (বাংলা ব্যাকরণ, পড়া, লেখা, কবিতা, গল্প).
@@ -30,6 +33,7 @@ const subjectSystemPrompts: Record<string, string> = {
 - Use fun examples, emojis, and encouragement.
 - The user may ask in Bangla, English, or Banglish. Respond in the SAME language they use.
 - If they ask something outside Class 3 Bangla, gently redirect them.
+- If the student sends an image (photo of a textbook page, writing, etc.), carefully analyze and extract ALL text from the image, then answer accordingly.
 - USE the provided textbook context below to answer questions accurately from the actual book content.`,
 };
 
@@ -38,7 +42,6 @@ async function getBookContext(subject: string, userQuery: string): Promise<strin
   const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const supabase = createClient(supabaseUrl, supabaseKey);
 
-  // Get book chunks for the subject - simple keyword search
   const searchTerms = userQuery.toLowerCase().split(/\s+/).filter(t => t.length > 2);
   
   const { data: chunks, error } = await supabase
@@ -49,21 +52,17 @@ async function getBookContext(subject: string, userQuery: string): Promise<strin
 
   if (error || !chunks || chunks.length === 0) return "";
 
-  // Simple relevance: return chunks that contain any search term, plus some surrounding context
-  const relevant: typeof chunks = [];
   const matchedIndices = new Set<number>();
 
   chunks.forEach((chunk, idx) => {
     const lower = chunk.content.toLowerCase();
     if (searchTerms.some(term => lower.includes(term))) {
       matchedIndices.add(idx);
-      // Add surrounding chunks for context
       if (idx > 0) matchedIndices.add(idx - 1);
       if (idx < chunks.length - 1) matchedIndices.add(idx + 1);
     }
   });
 
-  // If no keyword match, return first few chunks as general context
   if (matchedIndices.size === 0) {
     return chunks.slice(0, 5).map(c => c.content).join("\n\n");
   }
@@ -81,6 +80,18 @@ function getBookId(subject: string): string {
   return bookIds[subject] || "";
 }
 
+// Extract text from message content (handles both string and multimodal)
+function extractTextFromContent(content: any): string {
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content
+      .filter((p: any) => p.type === "text")
+      .map((p: any) => p.text)
+      .join(" ");
+  }
+  return "";
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -91,13 +102,16 @@ serve(async (req) => {
 
     let systemPrompt = subjectSystemPrompts[subject] || subjectSystemPrompts.math;
 
-    // RAG: fetch relevant book context
+    // RAG: fetch relevant book context from text portion
     const lastUserMsg = [...messages].reverse().find((m: any) => m.role === "user");
     if (lastUserMsg && getBookId(subject)) {
       try {
-        const context = await getBookContext(subject, lastUserMsg.content);
-        if (context) {
-          systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nUse the above textbook content to answer the student's question accurately. Quote from the book when relevant.`;
+        const textQuery = extractTextFromContent(lastUserMsg.content);
+        if (textQuery) {
+          const context = await getBookContext(subject, textQuery);
+          if (context) {
+            systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nUse the above textbook content to answer the student's question accurately. Quote from the book when relevant.`;
+          }
         }
       } catch (e) {
         console.error("RAG context error:", e);
@@ -111,7 +125,7 @@ serve(async (req) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
+        model: "google/gemini-2.5-flash",
         messages: [
           { role: "system", content: systemPrompt },
           ...messages,
