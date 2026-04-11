@@ -169,6 +169,7 @@ const Chat = () => {
       .from("chat_sessions")
       .select("id, subject, version, updated_at")
       .eq("device_id", deviceId)
+      .eq("subject", subject)
       .order("updated_at", { ascending: false });
 
     if (!sessions || sessions.length === 0) {
@@ -193,7 +194,7 @@ const Chat = () => {
       });
     }
     setChatSessions(sessionsWithPreview);
-  }, []);
+  }, [subject]);
 
   useEffect(() => {
     const deviceId = getDeviceId();
