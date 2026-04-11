@@ -576,7 +576,7 @@ serve(async (req) => {
                   
                   if (context) {
                     if (found) {
-                      systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: Relevant textbook content was FOUND above. Answer from this reference. **Mention the page number and path/lesson** so the student can find it in their book. Quote from the book and explain like a fun teacher! 🎉`;
+                    systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: Relevant textbook content was FOUND above. Answer from this reference. **Use ONLY "বইয়ের পৃষ্ঠা" (book page number), NEVER "পিডিএফ পেজ" (PDF page). Also mention the পাঠ (lesson) number.** Quote from the book and explain like a fun teacher! 🎉`;
                     } else {
                       systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: The topic was NOT confidently found in the textbook. DO NOT say "তোমার বইতে নেই" or "not in your book". Instead, directly answer the question at Class 3 level — simple, fun, child-friendly — WITHOUT mentioning any page numbers. If you can detect a related path/lesson from the reference above, you may say "তোমার প্রশ্নটা [পাঠ/অধ্যায়] এর সাথে সম্পর্কিত হতে পারে 📖"`;
                     }
@@ -595,7 +595,7 @@ serve(async (req) => {
             const { context, found } = await getBookContext(subject, textQuery);
             if (context) {
               if (found) {
-                systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: Relevant textbook content was FOUND above. Answer from this reference. **Mention the page number and path/lesson** so the student can find it in their book. Quote from the book and explain like a fun teacher! 🎉`;
+                systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: Relevant textbook content was FOUND above. Answer from this reference. **Use ONLY "বইয়ের পৃষ্ঠা" (book page number), NEVER "পিডিএফ পেজ" (PDF page). Also mention the পাঠ (lesson) number.** Quote from the book and explain like a fun teacher! 🎉`;
               } else {
                 systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: The topic was NOT confidently found in the textbook. DO NOT say "তোমার বইতে নেই" or "not in your book". Instead, directly answer the question at Class 3 level — simple, fun, child-friendly — WITHOUT mentioning any page numbers. If you can detect a related path/lesson from the reference above, you may say "তোমার প্রশ্নটা [পাঠ/অধ্যায়] এর সাথে সম্পর্কিত হতে পারে 📖"`;
               }
