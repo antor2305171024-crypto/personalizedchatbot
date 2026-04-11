@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Send, Loader2, Bot, User, Sparkles, Paperclip, X, FileText, Image as ImageIcon } from "lucide-react";
+import { ArrowLeft, Send, Loader2, Bot, User, Sparkles, Paperclip, X, FileText, Image as ImageIcon, Menu, Plus, MessageSquare, X as XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -14,9 +14,17 @@ type Msg = { role: "user" | "assistant"; content: MessageContent };
 type AttachedFile = {
   name: string;
   type: "image" | "text" | "pdf";
-  preview?: string; // base64 for images
-  extractedText?: string; // for PDFs and text files
-  base64?: string; // for images
+  preview?: string;
+  extractedText?: string;
+  base64?: string;
+};
+
+type ChatSession = {
+  id: string;
+  subject: string;
+  version: string;
+  updated_at: string;
+  preview?: string;
 };
 
 const subjectInfo: Record<string, { emoji: string; nameBn: string; nameEn: string; color: string }> = {
@@ -55,18 +63,15 @@ function getImageUrl(content: MessageContent): string | null {
 async function extractPdfText(file: File): Promise<string> {
   const pdfjsLib = await import("pdfjs-dist");
   pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
-  
   const arrayBuffer = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
   let fullText = "";
-  
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i);
     const textContent = await page.getTextContent();
     const pageText = textContent.items.map((item: any) => item.str).join(" ");
     fullText += `\n--- পৃষ্ঠা ${i} ---\n${pageText}\n`;
   }
-  
   return fullText.trim();
 }
 
@@ -151,9 +156,44 @@ const Chat = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [isRestoringHistory, setIsRestoringHistory] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [chatSessions, setChatSessions] = useState<ChatSession[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Load all sessions for sidebar
+  const loadAllSessions = useCallback(async () => {
+    const deviceId = getDeviceId();
+    const { data: sessions } = await supabase
+      .from("chat_sessions")
+      .select("id, subject, version, updated_at")
+      .eq("device_id", deviceId)
+      .order("updated_at", { ascending: false });
+
+    if (!sessions || sessions.length === 0) {
+      setChatSessions([]);
+      return;
+    }
+
+    // Load first message preview for each session
+    const sessionsWithPreview: ChatSession[] = [];
+    for (const s of sessions) {
+      const { data: msgs } = await supabase
+        .from("chat_messages")
+        .select("content")
+        .eq("session_id", s.id)
+        .eq("role", "user")
+        .order("created_at", { ascending: true })
+        .limit(1);
+
+      sessionsWithPreview.push({
+        ...s,
+        preview: msgs?.[0]?.content || (s.version === "bangla" ? "নতুন চ্যাট" : "New Chat"),
+      });
+    }
+    setChatSessions(sessionsWithPreview);
+  }, []);
 
   useEffect(() => {
     const deviceId = getDeviceId();
@@ -190,7 +230,8 @@ const Chat = () => {
       setIsRestoringHistory(false);
     }
     loadSession();
-  }, [subject, version]);
+    loadAllSessions();
+  }, [subject, version, loadAllSessions]);
 
   const saveMessage = useCallback(async (role: string, content: string) => {
     if (!sessionId) return;
@@ -206,56 +247,76 @@ const Chat = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (fileInputRef.current) fileInputRef.current.value = "";
-
-    const maxSize = 10 * 1024 * 1024; // 10MB
+    const maxSize = 10 * 1024 * 1024;
     if (file.size > maxSize) {
       alert(isBangla ? "ফাইল ১০MB এর বেশি হতে পারবে না" : "File must be less than 10MB");
       return;
     }
-
     setIsProcessingFile(true);
-
     try {
-      // Image files
       if (file.type.startsWith("image/")) {
         const base64 = await fileToBase64(file);
         setAttachedFile({ name: file.name, type: "image", preview: base64, base64 });
-      }
-      // PDF files
-      else if (file.type === "application/pdf" || file.name.endsWith(".pdf")) {
+      } else if (file.type === "application/pdf" || file.name.endsWith(".pdf")) {
         const text = await extractPdfText(file);
         setAttachedFile({ name: file.name, type: "pdf", extractedText: text });
-      }
-      // Text-based files (txt, md, csv, json, etc.)
-      else if (
-        file.type.startsWith("text/") ||
-        file.name.match(/\.(txt|md|csv|json|xml|html|log|rtf)$/i)
-      ) {
+      } else if (file.type.startsWith("text/") || file.name.match(/\.(txt|md|csv|json|xml|html|log|rtf)$/i)) {
         const text = await readTextFile(file);
         setAttachedFile({ name: file.name, type: "text", extractedText: text });
-      }
-      // Word docs - read as text (basic)
-      else if (file.name.match(/\.(doc|docx)$/i)) {
-        // For .docx we try to extract as text, won't be perfect but useful
+      } else if (file.name.match(/\.(doc|docx)$/i)) {
         const text = await readTextFile(file);
         if (text && text.length > 50) {
           setAttachedFile({ name: file.name, type: "text", extractedText: text });
         } else {
-          alert(isBangla 
-            ? "Word ফাইল পড়া যাচ্ছে না। দয়া করে ছবি তুলে পাঠাও বা PDF হিসেবে সেভ করো।" 
-            : "Cannot read Word file. Please take a photo or save as PDF.");
+          alert(isBangla ? "Word ফাইল পড়া যাচ্ছে না।" : "Cannot read Word file.");
         }
-      }
-      else {
-        alert(isBangla
-          ? "এই ফাইল টাইপ সাপোর্ট করে না। ছবি, PDF, বা টেক্সট ফাইল পাঠাও।"
-          : "This file type is not supported. Send an image, PDF, or text file.");
+      } else {
+        alert(isBangla ? "এই ফাইল টাইপ সাপোর্ট করে না।" : "This file type is not supported.");
       }
     } catch (err) {
       console.error("File processing error:", err);
       alert(isBangla ? "ফাইল পড়তে সমস্যা হয়েছে" : "Error processing file");
     } finally {
       setIsProcessingFile(false);
+    }
+  };
+
+  const switchToSession = async (sid: string) => {
+    setIsRestoringHistory(true);
+    setMessages([]);
+    setSessionId(sid);
+    setSidebarOpen(false);
+
+    // Find session info to update URL
+    const session = chatSessions.find(s => s.id === sid);
+    if (session) {
+      navigate(`/chat?version=${session.version}&subject=${session.subject}`, { replace: true });
+    }
+
+    const { data: msgs } = await supabase
+      .from("chat_messages")
+      .select("role, content")
+      .eq("session_id", sid)
+      .order("created_at", { ascending: true });
+
+    if (msgs && msgs.length > 0) {
+      setMessages(msgs.map((m) => ({ role: m.role as "user" | "assistant", content: m.content })));
+    }
+    setIsRestoringHistory(false);
+  };
+
+  const startNewChat = async () => {
+    const deviceId = getDeviceId();
+    const { data } = await supabase
+      .from("chat_sessions")
+      .insert({ device_id: deviceId, subject, version })
+      .select("id")
+      .single();
+    if (data) {
+      setSessionId(data.id);
+      setMessages([]);
+      setSidebarOpen(false);
+      loadAllSessions();
     }
   };
 
@@ -269,23 +330,19 @@ const Chat = () => {
 
     if (attachedFile) {
       const parts: MessageContent = [];
-      
       if (attachedFile.type === "image") {
-        // For images, send as multimodal
         if (text) parts.push({ type: "text", text });
         else parts.push({ type: "text", text: isBangla ? "এই ছবিটি দেখো এবং সাহায্য করো" : "Look at this image and help me" });
         parts.push({ type: "image_url", image_url: { url: attachedFile.base64! } });
         dbSaveText = (text || "ছবি") + " [📷 ছবি সংযুক্ত]";
       } else {
-        // For text/PDF, include extracted text in the message
         const fileContext = `--- ফাইল: ${attachedFile.name} ---\n${attachedFile.extractedText}\n--- ফাইল শেষ ---`;
-        const fullText = text 
+        const fullText = text
           ? `${text}\n\n${fileContext}`
           : `${isBangla ? "এই ফাইলটি দেখো এবং সাহায্য করো" : "Look at this file and help me"}\n\n${fileContext}`;
         parts.push({ type: "text", text: fullText });
         dbSaveText = (text || "ফাইল") + ` [📎 ${attachedFile.name}]`;
       }
-      
       userContent = parts;
     } else {
       userContent = text;
@@ -317,7 +374,10 @@ const Chat = () => {
         onDelta: upsert,
         onDone: () => {
           setIsLoading(false);
-          if (assistantSoFar) saveMessage("assistant", assistantSoFar);
+          if (assistantSoFar) {
+            saveMessage("assistant", assistantSoFar);
+            loadAllSessions();
+          }
         },
         onError: (e) => {
           setMessages((prev) => [...prev, { role: "assistant", content: `❌ ${e}` }]);
@@ -344,203 +404,318 @@ const Chat = () => {
     return <FileText className="w-4 h-4" />;
   };
 
+  const formatTime = (dateStr: string) => {
+    const d = new Date(dateStr);
+    const now = new Date();
+    const diffMs = now.getTime() - d.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    if (diffMins < 1) return isBangla ? "এইমাত্র" : "Just now";
+    if (diffMins < 60) return isBangla ? `${diffMins} মিনিট আগে` : `${diffMins}m ago`;
+    const diffHrs = Math.floor(diffMins / 60);
+    if (diffHrs < 24) return isBangla ? `${diffHrs} ঘণ্টা আগে` : `${diffHrs}h ago`;
+    const diffDays = Math.floor(diffHrs / 24);
+    if (diffDays < 7) return isBangla ? `${diffDays} দিন আগে` : `${diffDays}d ago`;
+    return d.toLocaleDateString(isBangla ? "bn-BD" : "en-US", { month: "short", day: "numeric" });
+  };
+
+  const getSubjectEmoji = (sub: string) => subjectInfo[sub]?.emoji || "📚";
+
   return (
-    <div className="h-screen flex flex-col bg-background">
-      {/* Header */}
-      <div className="shrink-0">
-        <div className="h-1.5 bg-gradient-to-r from-kid-red via-kid-yellow via-kid-green via-kid-blue to-kid-purple" />
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-border bg-card">
-          <Button variant="ghost" size="icon" onClick={() => navigate(`/home?version=${version}`)} className="rounded-full shrink-0">
-            <ArrowLeft className="w-5 h-5" />
-          </Button>
-          <div className={`w-10 h-10 rounded-full bg-gradient-to-br ${info.color} flex items-center justify-center shrink-0`}>
-            <span className="text-xl">{info.emoji}</span>
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-lg font-bold text-foreground font-display truncate">
-              {isBangla ? info.nameBn : info.nameEn} {isBangla ? "শিক্ষক" : "Teacher"} 🤖
-            </h1>
-            <p className="text-xs text-muted-foreground font-body">
-              {isBangla ? "ক্লাস ৩ • AI সহায়ক • 📷📎 ফাইল সাপোর্ট" : "Class 3 • AI Assistant • 📷📎 File Support"}
-            </p>
-          </div>
-          <div className="ml-auto flex items-center gap-1 px-2 py-1 rounded-full bg-kid-green/20">
-            <span className="w-2 h-2 rounded-full bg-kid-green animate-pulse" />
-            <span className="text-xs text-kid-green font-medium">{isBangla ? "অনলাইন" : "Online"}</span>
+    <div className="h-screen flex bg-background relative">
+      {/* Sidebar Overlay */}
+      <AnimatePresence>
+        {sidebarOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/40 z-40 lg:hidden"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Sidebar */}
+      <AnimatePresence>
+        {sidebarOpen && (
+          <motion.aside
+            initial={{ x: -280 }}
+            animate={{ x: 0 }}
+            exit={{ x: -280 }}
+            transition={{ type: "spring", damping: 25, stiffness: 300 }}
+            className="fixed lg:relative z-50 h-full w-[270px] bg-card border-r border-border flex flex-col shadow-xl"
+          >
+            {/* Sidebar Header */}
+            <div className="flex items-center justify-between px-4 py-3 border-b border-border">
+              <h2 className="text-sm font-bold text-foreground font-display flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-primary" />
+                {isBangla ? "চ্যাট হিস্ট্রি" : "Chat History"}
+              </h2>
+              <Button variant="ghost" size="icon" className="w-8 h-8 rounded-full" onClick={() => setSidebarOpen(false)}>
+                <XIcon className="w-4 h-4" />
+              </Button>
+            </div>
+
+            {/* New Chat Button */}
+            <div className="px-3 py-2">
+              <Button
+                onClick={startNewChat}
+                variant="outline"
+                className="w-full justify-start gap-2 rounded-xl h-10 text-sm font-body border-dashed hover:bg-primary/10 hover:border-primary"
+              >
+                <Plus className="w-4 h-4" />
+                {isBangla ? "নতুন চ্যাট" : "New Chat"}
+              </Button>
+            </div>
+
+            {/* Sessions List */}
+            <ScrollArea className="flex-1 px-2">
+              <div className="space-y-1 py-1">
+                {chatSessions.map((s) => {
+                  const isActive = s.id === sessionId;
+                  const sInfo = subjectInfo[s.subject] || subjectInfo.math;
+                  return (
+                    <button
+                      key={s.id}
+                      onClick={() => switchToSession(s.id)}
+                      className={`w-full text-left px-3 py-2.5 rounded-xl transition-all group ${
+                        isActive
+                          ? "bg-primary/10 border border-primary/30"
+                          : "hover:bg-muted/60 border border-transparent"
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <span className="text-base mt-0.5 shrink-0">{getSubjectEmoji(s.subject)}</span>
+                        <div className="min-w-0 flex-1">
+                          <p className={`text-xs font-medium truncate leading-tight ${
+                            isActive ? "text-primary" : "text-foreground"
+                          }`}>
+                            {sInfo[isBangla ? "nameBn" : "nameEn"]}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground line-clamp-2 leading-snug mt-0.5 font-body">
+                            {s.preview}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground/60 mt-1 font-body">
+                            {formatTime(s.updated_at)}
+                          </p>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+                {chatSessions.length === 0 && (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <MessageSquare className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                    <p className="text-xs font-body">{isBangla ? "কোনো চ্যাট নেই" : "No chats yet"}</p>
+                  </div>
+                )}
+              </div>
+            </ScrollArea>
+          </motion.aside>
+        )}
+      </AnimatePresence>
+
+      {/* Main Chat Area */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Header */}
+        <div className="shrink-0">
+          <div className="h-1.5 bg-gradient-to-r from-kid-red via-kid-yellow via-kid-green via-kid-blue to-kid-purple" />
+          <div className="flex items-center gap-2 px-3 py-3 border-b border-border bg-card">
+            <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(true)} className="rounded-full shrink-0 w-9 h-9">
+              <Menu className="w-5 h-5" />
+            </Button>
+            <Button variant="ghost" size="icon" onClick={() => navigate(`/home?version=${version}`)} className="rounded-full shrink-0 w-9 h-9">
+              <ArrowLeft className="w-5 h-5" />
+            </Button>
+            <div className={`w-9 h-9 rounded-full bg-gradient-to-br ${info.color} flex items-center justify-center shrink-0`}>
+              <span className="text-lg">{info.emoji}</span>
+            </div>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-base font-bold text-foreground font-display truncate">
+                {isBangla ? info.nameBn : info.nameEn} {isBangla ? "শিক্ষক" : "Teacher"} 🤖
+              </h1>
+              <p className="text-[10px] text-muted-foreground font-body">
+                {isBangla ? "ক্লাস ৩ • AI সহায়ক" : "Class 3 • AI Assistant"}
+              </p>
+            </div>
+            <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-kid-green/20 shrink-0">
+              <span className="w-2 h-2 rounded-full bg-kid-green animate-pulse" />
+              <span className="text-[10px] text-kid-green font-medium">{isBangla ? "অনলাইন" : "Online"}</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Messages */}
-      <ScrollArea className="flex-1 px-4 py-4">
-        <div className="max-w-3xl mx-auto space-y-4">
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="flex gap-3">
-            <div className={`w-9 h-9 rounded-full bg-gradient-to-br ${info.color} flex items-center justify-center shrink-0 mt-1`}>
-              <Bot className="w-5 h-5 text-primary-foreground" />
-            </div>
-            <div className="bg-card border border-border rounded-2xl rounded-tl-sm px-4 py-3 max-w-[85%] shadow-sm">
-              <p className="text-foreground font-body text-sm leading-relaxed">{greeting}</p>
-            </div>
-          </motion.div>
-
-          {isRestoringHistory && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex justify-center py-4">
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span className="text-sm font-body">{isBangla ? "আগের চ্যাট লোড হচ্ছে..." : "Loading previous chat..."}</span>
-              </div>
-            </motion.div>
-          )}
-
-          <AnimatePresence mode="popLayout">
-            {messages.map((msg, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                className={`flex gap-3 ${msg.role === "user" ? "justify-end" : ""}`}
-              >
-                {msg.role === "assistant" && (
-                  <div className={`w-9 h-9 rounded-full bg-gradient-to-br ${info.color} flex items-center justify-center shrink-0 mt-1`}>
-                    <Bot className="w-5 h-5 text-primary-foreground" />
-                  </div>
-                )}
-                <div
-                  className={`rounded-2xl px-4 py-3 max-w-[85%] shadow-sm text-sm leading-relaxed ${
-                    msg.role === "user"
-                      ? "bg-primary text-primary-foreground rounded-tr-sm"
-                      : "bg-card border border-border rounded-tl-sm"
-                  }`}
-                >
-                  {msg.role === "assistant" ? (
-                    <div className="prose prose-sm max-w-none text-foreground font-body [&_p]:mb-2 [&_ul]:mb-2 [&_ol]:mb-2 [&_li]:mb-1">
-                      <ReactMarkdown>{typeof msg.content === "string" ? msg.content : getTextContent(msg.content)}</ReactMarkdown>
-                    </div>
-                  ) : (
-                    <div>
-                      {hasImage(msg.content) && (
-                        <img
-                          src={getImageUrl(msg.content)!}
-                          alt="uploaded"
-                          className="rounded-lg mb-2 max-h-48 w-auto object-contain"
-                        />
-                      )}
-                      <p className="font-body">{getTextContent(msg.content)}</p>
-                    </div>
-                  )}
-                </div>
-                {msg.role === "user" && (
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-kid-purple to-kid-pink flex items-center justify-center shrink-0 mt-1">
-                    <User className="w-5 h-5 text-primary-foreground" />
-                  </div>
-                )}
-              </motion.div>
-            ))}
-          </AnimatePresence>
-
-          {isLoading && messages[messages.length - 1]?.role !== "assistant" && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex gap-3">
-              <div className={`w-9 h-9 rounded-full bg-gradient-to-br ${info.color} flex items-center justify-center shrink-0`}>
+        {/* Messages */}
+        <ScrollArea className="flex-1 px-4 py-4">
+          <div className="max-w-3xl mx-auto space-y-4">
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="flex gap-3">
+              <div className={`w-9 h-9 rounded-full bg-gradient-to-br ${info.color} flex items-center justify-center shrink-0 mt-1`}>
                 <Bot className="w-5 h-5 text-primary-foreground" />
               </div>
-              <div className="bg-card border border-border rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm">
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span className="text-sm font-body">{isBangla ? "ভাবছি..." : "Thinking..."}</span>
-                </div>
+              <div className="bg-card border border-border rounded-2xl rounded-tl-sm px-4 py-3 max-w-[85%] shadow-sm">
+                <p className="text-foreground font-body text-sm leading-relaxed">{greeting}</p>
               </div>
             </motion.div>
-          )}
 
-          <div ref={scrollRef} />
-        </div>
-      </ScrollArea>
+            {isRestoringHistory && (
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex justify-center py-4">
+                <div className="flex items-center gap-2 text-muted-foreground">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span className="text-sm font-body">{isBangla ? "আগের চ্যাট লোড হচ্ছে..." : "Loading previous chat..."}</span>
+                </div>
+              </motion.div>
+            )}
 
-      {/* File Preview */}
-      {(attachedFile || isProcessingFile) && (
-        <div className="shrink-0 border-t border-border bg-card/80 px-4 py-2">
-          <div className="max-w-3xl mx-auto flex items-center gap-2">
-            {isProcessingFile ? (
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span className="text-xs font-body">{isBangla ? "ফাইল প্রসেস হচ্ছে..." : "Processing file..."}</span>
-              </div>
-            ) : attachedFile && (
-              <>
-                <div className="relative">
-                  {attachedFile.type === "image" && attachedFile.preview ? (
-                    <img src={attachedFile.preview} alt="preview" className="h-14 w-14 rounded-lg object-cover border border-border" />
-                  ) : (
-                    <div className="h-14 w-14 rounded-lg border border-border bg-muted flex flex-col items-center justify-center gap-1">
-                      {getFileIcon()}
-                      <span className="text-[8px] text-muted-foreground uppercase font-bold">
-                        {attachedFile.name.split(".").pop()}
-                      </span>
+            <AnimatePresence mode="popLayout">
+              {messages.map((msg, i) => (
+                <motion.div
+                  key={i}
+                  initial={{ opacity: 0, y: 15 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className={`flex gap-3 ${msg.role === "user" ? "justify-end" : ""}`}
+                >
+                  {msg.role === "assistant" && (
+                    <div className={`w-9 h-9 rounded-full bg-gradient-to-br ${info.color} flex items-center justify-center shrink-0 mt-1`}>
+                      <Bot className="w-5 h-5 text-primary-foreground" />
                     </div>
                   )}
-                  <button
-                    onClick={() => setAttachedFile(null)}
-                    className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center"
+                  <div
+                    className={`rounded-2xl px-4 py-3 max-w-[85%] shadow-sm text-sm leading-relaxed ${
+                      msg.role === "user"
+                        ? "bg-primary text-primary-foreground rounded-tr-sm"
+                        : "bg-card border border-border rounded-tl-sm"
+                    }`}
                   >
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-                <div className="flex flex-col min-w-0">
-                  <span className="text-xs font-medium text-foreground truncate">{attachedFile.name}</span>
-                  <span className="text-[10px] text-muted-foreground font-body">
-                    {attachedFile.type === "image" 
-                      ? (isBangla ? "📷 ছবি সংযুক্ত" : "📷 Image attached")
-                      : (isBangla ? `📎 ${attachedFile.extractedText?.length || 0} অক্ষর extract হয়েছে` : `📎 ${attachedFile.extractedText?.length || 0} chars extracted`)}
-                  </span>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+                    {msg.role === "assistant" ? (
+                      <div className="prose prose-sm max-w-none text-foreground font-body [&_p]:mb-2 [&_ul]:mb-2 [&_ol]:mb-2 [&_li]:mb-1">
+                        <ReactMarkdown>{typeof msg.content === "string" ? msg.content : getTextContent(msg.content)}</ReactMarkdown>
+                      </div>
+                    ) : (
+                      <div>
+                        {hasImage(msg.content) && (
+                          <img
+                            src={getImageUrl(msg.content)!}
+                            alt="uploaded"
+                            className="rounded-lg mb-2 max-h-48 w-auto object-contain"
+                          />
+                        )}
+                        <p className="font-body">{getTextContent(msg.content)}</p>
+                      </div>
+                    )}
+                  </div>
+                  {msg.role === "user" && (
+                    <div className="w-9 h-9 rounded-full bg-gradient-to-br from-kid-purple to-kid-pink flex items-center justify-center shrink-0 mt-1">
+                      <User className="w-5 h-5 text-primary-foreground" />
+                    </div>
+                  )}
+                </motion.div>
+              ))}
+            </AnimatePresence>
 
-      {/* Input */}
-      <div className="shrink-0 border-t border-border bg-card px-4 py-3">
-        <div className="max-w-3xl mx-auto flex gap-2 items-end">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*,.pdf,.txt,.md,.csv,.json,.xml,.doc,.docx,.rtf"
-            className="hidden"
-            onChange={handleFileSelect}
-          />
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => fileInputRef.current?.click()}
-            className="rounded-xl h-11 w-11 p-0 shrink-0 text-muted-foreground hover:text-foreground"
-            disabled={isLoading || isProcessingFile}
-          >
-            <Paperclip className="w-5 h-5" />
-          </Button>
-          <div className="relative flex-1">
-            <Textarea
-              ref={textareaRef}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder={isBangla ? "তোমার প্রশ্ন লেখো বা ফাইল পাঠাও... ✏️📎" : "Type your question or send a file... ✏️📎"}
-              className="min-h-[44px] max-h-[120px] resize-none rounded-xl pr-4 font-body text-sm bg-background border-border focus-visible:ring-primary"
-              rows={1}
-            />
+            {isLoading && messages[messages.length - 1]?.role !== "assistant" && (
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex gap-3">
+                <div className={`w-9 h-9 rounded-full bg-gradient-to-br ${info.color} flex items-center justify-center shrink-0`}>
+                  <Bot className="w-5 h-5 text-primary-foreground" />
+                </div>
+                <div className="bg-card border border-border rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span className="text-sm font-body">{isBangla ? "ভাবছি..." : "Thinking..."}</span>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            <div ref={scrollRef} />
           </div>
-          <Button
-            onClick={send}
-            disabled={(!input.trim() && !attachedFile) || isLoading || isProcessingFile}
-            className={`rounded-xl h-11 w-11 p-0 bg-gradient-to-br ${info.color} hover:opacity-90 transition-opacity`}
-          >
-            {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
-          </Button>
+        </ScrollArea>
+
+        {/* File Preview */}
+        {(attachedFile || isProcessingFile) && (
+          <div className="shrink-0 border-t border-border bg-card/80 px-4 py-2">
+            <div className="max-w-3xl mx-auto flex items-center gap-2">
+              {isProcessingFile ? (
+                <div className="flex items-center gap-2 text-muted-foreground">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span className="text-xs font-body">{isBangla ? "ফাইল প্রসেস হচ্ছে..." : "Processing file..."}</span>
+                </div>
+              ) : attachedFile && (
+                <>
+                  <div className="relative">
+                    {attachedFile.type === "image" && attachedFile.preview ? (
+                      <img src={attachedFile.preview} alt="preview" className="h-14 w-14 rounded-lg object-cover border border-border" />
+                    ) : (
+                      <div className="h-14 w-14 rounded-lg border border-border bg-muted flex flex-col items-center justify-center gap-1">
+                        {getFileIcon()}
+                        <span className="text-[8px] text-muted-foreground uppercase font-bold">
+                          {attachedFile.name.split(".").pop()}
+                        </span>
+                      </div>
+                    )}
+                    <button
+                      onClick={() => setAttachedFile(null)}
+                      className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-xs font-medium text-foreground truncate">{attachedFile.name}</span>
+                    <span className="text-[10px] text-muted-foreground font-body">
+                      {attachedFile.type === "image"
+                        ? (isBangla ? "📷 ছবি সংযুক্ত" : "📷 Image attached")
+                        : (isBangla ? `📎 ${attachedFile.extractedText?.length || 0} অক্ষর extract হয়েছে` : `📎 ${attachedFile.extractedText?.length || 0} chars extracted`)}
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Input */}
+        <div className="shrink-0 border-t border-border bg-card px-4 py-3">
+          <div className="max-w-3xl mx-auto flex gap-2 items-end">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,.pdf,.txt,.md,.csv,.json,.xml,.doc,.docx,.rtf"
+              className="hidden"
+              onChange={handleFileSelect}
+            />
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => fileInputRef.current?.click()}
+              className="rounded-xl h-11 w-11 p-0 shrink-0 text-muted-foreground hover:text-foreground"
+              disabled={isLoading || isProcessingFile}
+            >
+              <Paperclip className="w-5 h-5" />
+            </Button>
+            <div className="relative flex-1">
+              <Textarea
+                ref={textareaRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder={isBangla ? "তোমার প্রশ্ন লেখো... ✏️" : "Type your question... ✏️"}
+                className="min-h-[44px] max-h-[120px] resize-none rounded-xl pr-4 font-body text-sm bg-background border-border focus-visible:ring-primary"
+                rows={1}
+              />
+            </div>
+            <Button
+              onClick={send}
+              disabled={(!input.trim() && !attachedFile) || isLoading || isProcessingFile}
+              className={`rounded-xl h-11 w-11 p-0 bg-gradient-to-br ${info.color} hover:opacity-90 transition-opacity`}
+            >
+              {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
+            </Button>
+          </div>
+          <p className="text-center text-xs text-muted-foreground mt-2 font-body flex items-center justify-center gap-1">
+            <Sparkles className="w-3 h-3" />
+            {isBangla ? "AI দ্বারা চালিত • ক্লাস ৩" : "Powered by AI • Class 3"}
+          </p>
         </div>
-        <p className="text-center text-xs text-muted-foreground mt-2 font-body flex items-center justify-center gap-1">
-          <Sparkles className="w-3 h-3" />
-          {isBangla ? "AI দ্বারা চালিত • ক্লাস ৩ • 📷📎 ছবি ও ফাইল সাপোর্ট" : "Powered by AI • Class 3 • 📷📎 Image & File Support"}
-        </p>
       </div>
     </div>
   );
