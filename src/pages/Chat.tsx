@@ -1,14 +1,15 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Send, Loader2, Bot, User, Sparkles } from "lucide-react";
+import { ArrowLeft, Send, Loader2, Bot, User, Sparkles, ImagePlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import ReactMarkdown from "react-markdown";
 import { supabase } from "@/integrations/supabase/client";
 
-type Msg = { role: "user" | "assistant"; content: string };
+type MessageContent = string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
+type Msg = { role: "user" | "assistant"; content: MessageContent };
 
 const subjectInfo: Record<string, { emoji: string; nameBn: string; nameEn: string; color: string }> = {
   math: { emoji: "🔢", nameBn: "গণিত", nameEn: "Mathematics", color: "from-kid-orange to-kid-yellow" },
@@ -18,7 +19,6 @@ const subjectInfo: Record<string, { emoji: string; nameBn: string; nameEn: strin
 
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat`;
 
-// Device ID for anonymous session tracking
 function getDeviceId(): string {
   let id = localStorage.getItem("device_id");
   if (!id) {
@@ -26,6 +26,22 @@ function getDeviceId(): string {
     localStorage.setItem("device_id", id);
   }
   return id;
+}
+
+function getTextContent(content: MessageContent): string {
+  if (typeof content === "string") return content;
+  return content.filter((p) => p.type === "text").map((p) => (p as any).text).join(" ");
+}
+
+function hasImage(content: MessageContent): boolean {
+  if (typeof content === "string") return false;
+  return content.some((p) => p.type === "image_url");
+}
+
+function getImageUrl(content: MessageContent): string | null {
+  if (typeof content === "string") return null;
+  const img = content.find((p) => p.type === "image_url") as any;
+  return img?.image_url?.url || null;
 }
 
 async function streamChat({
@@ -76,6 +92,15 @@ async function streamChat({
   onDone();
 }
 
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 const Chat = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -86,18 +111,17 @@ const Chat = () => {
 
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [isRestoringHistory, setIsRestoringHistory] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Load or create session on mount
   useEffect(() => {
     const deviceId = getDeviceId();
-
     async function loadSession() {
-      // Find existing session for this device+subject+version
       const { data: sessions } = await supabase
         .from("chat_sessions")
         .select("id")
@@ -110,8 +134,6 @@ const Chat = () => {
       if (sessions && sessions.length > 0) {
         const sid = sessions[0].id;
         setSessionId(sid);
-
-        // Load messages
         const { data: msgs } = await supabase
           .from("chat_messages")
           .select("role, content")
@@ -122,26 +144,21 @@ const Chat = () => {
           setMessages(msgs.map((m) => ({ role: m.role as "user" | "assistant", content: m.content })));
         }
       } else {
-        // Create new session
         const { data } = await supabase
           .from("chat_sessions")
           .insert({ device_id: deviceId, subject, version })
           .select("id")
           .single();
-
         if (data) setSessionId(data.id);
       }
       setIsRestoringHistory(false);
     }
-
     loadSession();
   }, [subject, version]);
 
-  // Save message to DB
   const saveMessage = useCallback(async (role: string, content: string) => {
     if (!sessionId) return;
     await supabase.from("chat_messages").insert({ session_id: sessionId, role, content });
-    // Update session timestamp
     await supabase.from("chat_sessions").update({ updated_at: new Date().toISOString() }).eq("id", sessionId);
   }, [sessionId]);
 
@@ -149,16 +166,42 @@ const Chat = () => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return;
+    if (file.size > 5 * 1024 * 1024) {
+      alert(isBangla ? "ছবি ৫MB এর বেশি হতে পারবে না" : "Image must be less than 5MB");
+      return;
+    }
+    const base64 = await fileToBase64(file);
+    setImagePreview(base64);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
   const send = async () => {
     const text = input.trim();
-    if (!text || isLoading) return;
+    if ((!text && !imagePreview) || isLoading) return;
     setInput("");
-    const userMsg: Msg = { role: "user", content: text };
+
+    let userContent: MessageContent;
+    if (imagePreview) {
+      const parts: MessageContent = [];
+      if (text) parts.push({ type: "text", text });
+      else parts.push({ type: "text", text: isBangla ? "এই ছবিটি দেখো এবং সাহায্য করো" : "Look at this image and help me" });
+      parts.push({ type: "image_url", image_url: { url: imagePreview } });
+      userContent = parts;
+    } else {
+      userContent = text;
+    }
+
+    const userMsg: Msg = { role: "user", content: userContent };
     setMessages((prev) => [...prev, userMsg]);
+    setImagePreview(null);
     setIsLoading(true);
 
-    // Save user message
-    await saveMessage("user", text);
+    // Save text portion to DB
+    await saveMessage("user", getTextContent(userContent) + (hasImage(userContent) ? " [📷 ছবি সংযুক্ত]" : ""));
 
     let assistantSoFar = "";
     const upsert = (chunk: string) => {
@@ -179,12 +222,10 @@ const Chat = () => {
         onDelta: upsert,
         onDone: () => {
           setIsLoading(false);
-          // Save assistant message after streaming is done
           if (assistantSoFar) saveMessage("assistant", assistantSoFar);
         },
         onError: (e) => {
-          const errMsg = `❌ ${e}`;
-          setMessages((prev) => [...prev, { role: "assistant", content: errMsg }]);
+          setMessages((prev) => [...prev, { role: "assistant", content: `❌ ${e}` }]);
           setIsLoading(false);
         },
       });
@@ -199,8 +240,8 @@ const Chat = () => {
   };
 
   const greeting = isBangla
-    ? `হ্যালো! 👋 আমি তোমার ${info.nameBn} শিক্ষক। যেকোনো প্রশ্ন করো, আমি সাহায্য করবো! 😊`
-    : `Hello! 👋 I'm your ${info.nameEn} teacher. Ask me anything and I'll help! 😊`;
+    ? `হ্যালো! 👋 আমি তোমার ${info.nameBn} শিক্ষক। যেকোনো প্রশ্ন করো বা ছবি পাঠাও, আমি সাহায্য করবো! 😊📷`
+    : `Hello! 👋 I'm your ${info.nameEn} teacher. Ask me anything or send an image and I'll help! 😊📷`;
 
   return (
     <div className="h-screen flex flex-col bg-background">
@@ -219,7 +260,7 @@ const Chat = () => {
               {isBangla ? info.nameBn : info.nameEn} {isBangla ? "শিক্ষক" : "Teacher"} 🤖
             </h1>
             <p className="text-xs text-muted-foreground font-body">
-              {isBangla ? "ক্লাস ৩ • AI সহায়ক" : "Class 3 • AI Assistant"}
+              {isBangla ? "ক্লাস ৩ • AI সহায়ক • 📷 ছবি সাপোর্ট" : "Class 3 • AI Assistant • 📷 Image Support"}
             </p>
           </div>
           <div className="ml-auto flex items-center gap-1 px-2 py-1 rounded-full bg-kid-green/20">
@@ -273,10 +314,19 @@ const Chat = () => {
                 >
                   {msg.role === "assistant" ? (
                     <div className="prose prose-sm max-w-none text-foreground font-body [&_p]:mb-2 [&_ul]:mb-2 [&_ol]:mb-2 [&_li]:mb-1">
-                      <ReactMarkdown>{msg.content}</ReactMarkdown>
+                      <ReactMarkdown>{typeof msg.content === "string" ? msg.content : getTextContent(msg.content)}</ReactMarkdown>
                     </div>
                   ) : (
-                    <p className="font-body">{msg.content}</p>
+                    <div>
+                      {hasImage(msg.content) && (
+                        <img
+                          src={getImageUrl(msg.content)!}
+                          alt="uploaded"
+                          className="rounded-lg mb-2 max-h-48 w-auto object-contain"
+                        />
+                      )}
+                      <p className="font-body">{getTextContent(msg.content)}</p>
+                    </div>
                   )}
                 </div>
                 {msg.role === "user" && (
@@ -306,23 +356,59 @@ const Chat = () => {
         </div>
       </ScrollArea>
 
+      {/* Image Preview */}
+      {imagePreview && (
+        <div className="shrink-0 border-t border-border bg-card/80 px-4 py-2">
+          <div className="max-w-3xl mx-auto flex items-center gap-2">
+            <div className="relative">
+              <img src={imagePreview} alt="preview" className="h-16 w-16 rounded-lg object-cover border border-border" />
+              <button
+                onClick={() => setImagePreview(null)}
+                className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+            <span className="text-xs text-muted-foreground font-body">
+              {isBangla ? "📷 ছবি সংযুক্ত — প্রশ্ন লিখে পাঠাও!" : "📷 Image attached — type your question and send!"}
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Input */}
       <div className="shrink-0 border-t border-border bg-card px-4 py-3">
         <div className="max-w-3xl mx-auto flex gap-2 items-end">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleImageSelect}
+          />
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => fileInputRef.current?.click()}
+            className="rounded-xl h-11 w-11 p-0 shrink-0 text-muted-foreground hover:text-foreground"
+            disabled={isLoading}
+          >
+            <ImagePlus className="w-5 h-5" />
+          </Button>
           <div className="relative flex-1">
             <Textarea
               ref={textareaRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder={isBangla ? "তোমার প্রশ্ন লেখো... ✏️" : "Type your question... ✏️"}
+              placeholder={isBangla ? "তোমার প্রশ্ন লেখো বা ছবি পাঠাও... ✏️📷" : "Type your question or send an image... ✏️📷"}
               className="min-h-[44px] max-h-[120px] resize-none rounded-xl pr-4 font-body text-sm bg-background border-border focus-visible:ring-primary"
               rows={1}
             />
           </div>
           <Button
             onClick={send}
-            disabled={!input.trim() || isLoading}
+            disabled={(!input.trim() && !imagePreview) || isLoading}
             className={`rounded-xl h-11 w-11 p-0 bg-gradient-to-br ${info.color} hover:opacity-90 transition-opacity`}
           >
             {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
@@ -330,7 +416,7 @@ const Chat = () => {
         </div>
         <p className="text-center text-xs text-muted-foreground mt-2 font-body flex items-center justify-center gap-1">
           <Sparkles className="w-3 h-3" />
-          {isBangla ? "AI দ্বারা চালিত • ক্লাস ৩" : "Powered by AI • Class 3"}
+          {isBangla ? "AI দ্বারা চালিত • ক্লাস ৩ • 📷 ছবি সাপোর্ট" : "Powered by AI • Class 3 • 📷 Image Support"}
         </p>
       </div>
     </div>
