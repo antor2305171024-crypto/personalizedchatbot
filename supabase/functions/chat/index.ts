@@ -58,27 +58,221 @@ CRITICAL RULES (NEVER BREAK THESE):
 8. **Be their favorite teacher** — warm, fun, encouraging! 💖`,
 };
 
-// Normalize text for better matching — handles Bangla, English, Banglish
+type BookChunk = {
+  content: string;
+  page_number: number | null;
+  book_id: string;
+  chunk_index: number;
+};
+
+type SearchTerm = {
+  value: string;
+  weight: number;
+};
+
+type ChunkScore = {
+  score: number;
+  exactMatches: number;
+  fuzzyMatches: number;
+};
+
+const SEARCH_STOP_WORDS = new Set([
+  "কি", "কী", "কেন", "কিভাবে", "কীভাবে", "কোথায়", "কোথায়", "কবে", "কোন", "কোনো", "কোনও",
+  "এই", "ঐ", "ওই", "তা", "তো", "না", "নাকি", "যে", "যেটা", "যেটি", "এটা", "এটি", "ওটা",
+  "আর", "এবং", "ও", "বা", "তবে", "তাহলে", "please", "plz", "the", "a", "an", "of", "to",
+  "for", "and", "is", "are", "am", "i", "you", "me", "my", "your", "it", "in", "on",
+  "page", "nmber", "number",
+]);
+
+const GENERIC_QUERY_WORDS = new Set([
+  "শব্দ", "শব্দটি", "শব্দটির", "অর্থ", "মানে", "উত্তর", "answer", "question", "প্রশ্ন", "topic",
+  "lesson", "পাঠ", "poem", "story", "golpo", "kobita", "word", "meaning", "mean", "mane", "ortho",
+]);
+
+const MEANING_MARKERS = new Set(["অর্থ", "মানে", "meaning", "mean", "mane", "ortho"]);
+
+const BANGLA_SUFFIXES = [
+  "গুলোর", "গুলো", "গুলি", "গুলা", "দেরকে", "দের", "য়ের", "য়ের", "টির", "টার", "টিকে", "খানি",
+  "খানা", "ের", "র", "তে", "কে", "য়ে", "য়", "টি", "টা", "রা",
+];
+
 function normalizeText(text: string): string {
   return text
+    .normalize("NFKC")
     .toLowerCase()
-    .replace(/[।,\.\?\!\'\""\"\'\'\-\—\–\(\)\[\]{}]/g, ' ')
-    .replace(/\s+/g, ' ')
+    .replace(/[০-৯]/g, (digit) => "০১২৩৪৫৬৭৮৯".indexOf(digit).toString())
+    .replace(/[।,\.\?\!\'\"“”‘’\-\—\–:;\/\\\(\)\[\]{}|]/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
-// Generate search variants for a query (handles Banglish/English/Bangla)
-function generateSearchTerms(query: string): string[] {
-  const normalized = normalizeText(query);
-  const words = normalized.split(' ').filter(w => w.length > 1);
-  
-  // Also generate bigrams for better phrase matching
-  const bigrams: string[] = [];
-  for (let i = 0; i < words.length - 1; i++) {
-    bigrams.push(words[i] + ' ' + words[i + 1]);
+function stripCommonSuffixes(word: string): string {
+  let stem = word;
+
+  for (const suffix of BANGLA_SUFFIXES) {
+    if (stem.length > suffix.length + 2 && stem.endsWith(suffix)) {
+      stem = stem.slice(0, -suffix.length);
+      break;
+    }
   }
-  
-  return [...new Set([...words, ...bigrams])];
+
+  if (stem.length > 4 && /(?:ing|ed|es|s)$/.test(stem)) {
+    stem = stem.replace(/(?:ing|ed|es|s)$/, "");
+  }
+
+  return stem;
+}
+
+function tokenizeForSearch(text: string): string[] {
+  const normalized = normalizeText(text);
+  const words = normalized.split(" ").filter(Boolean);
+  const tokens = new Set<string>();
+
+  for (const word of words) {
+    if (word.length < 2) continue;
+
+    const stem = stripCommonSuffixes(word);
+    for (const candidate of [word, stem]) {
+      if (candidate.length >= 2 && !SEARCH_STOP_WORDS.has(candidate)) {
+        tokens.add(candidate);
+      }
+    }
+  }
+
+  return [...tokens];
+}
+
+function extractPriorityTerms(words: string[]): string[] {
+  const cleaned = words
+    .map(stripCommonSuffixes)
+    .filter((word) => word.length > 1 && !SEARCH_STOP_WORDS.has(word) && !GENERIC_QUERY_WORDS.has(word));
+
+  const meaningIndex = words.findIndex((word) => MEANING_MARKERS.has(stripCommonSuffixes(word)));
+  if (meaningIndex > 0) {
+    const beforeMeaning = words
+      .slice(0, meaningIndex)
+      .map(stripCommonSuffixes)
+      .filter((word) => word.length > 1 && !SEARCH_STOP_WORDS.has(word) && !GENERIC_QUERY_WORDS.has(word));
+
+    if (beforeMeaning.length > 0) {
+      return [...new Set(beforeMeaning.slice(-2))];
+    }
+  }
+
+  return [...new Set(cleaned.slice(0, 4))];
+}
+
+function addWeightedTerm(termWeights: Map<string, number>, term: string, weight: number) {
+  const normalizedTerm = normalizeText(term);
+  if (normalizedTerm.length < 2) return;
+  termWeights.set(normalizedTerm, Math.max(termWeights.get(normalizedTerm) || 0, weight));
+}
+
+function generateSearchTerms(query: string): SearchTerm[] {
+  const normalized = normalizeText(query);
+  const words = normalized.split(" ").filter((word) => word.length > 1);
+  const stemmedWords = words.map(stripCommonSuffixes).filter((word) => word.length > 1);
+  const meaningfulWords = stemmedWords.filter(
+    (word) => !SEARCH_STOP_WORDS.has(word) && !GENERIC_QUERY_WORDS.has(word),
+  );
+  const priorityTerms = extractPriorityTerms(words);
+  const termWeights = new Map<string, number>();
+
+  priorityTerms.forEach((term) => addWeightedTerm(termWeights, term, 6));
+  meaningfulWords.forEach((term) => addWeightedTerm(termWeights, term, 4));
+  stemmedWords.forEach((term) => addWeightedTerm(termWeights, term, 3));
+
+  const phraseSource = priorityTerms.length > 0 ? priorityTerms : meaningfulWords;
+  for (let i = 0; i < phraseSource.length - 1; i++) {
+    addWeightedTerm(termWeights, `${phraseSource[i]} ${phraseSource[i + 1]}`, 3);
+  }
+
+  if (meaningfulWords.length > 0 && normalized.length <= 60) {
+    addWeightedTerm(termWeights, meaningfulWords.join(" "), 2);
+  }
+
+  return [...termWeights.entries()]
+    .map(([value, weight]) => ({ value, weight }))
+    .sort((a, b) => b.weight - a.weight || b.value.length - a.value.length);
+}
+
+function generateCharacterNgrams(term: string, size = 2): Set<string> {
+  const compact = term.replace(/\s+/g, "");
+  if (compact.length <= size) return new Set([compact]);
+
+  const grams = new Set<string>();
+  for (let i = 0; i <= compact.length - size; i++) {
+    grams.add(compact.slice(i, i + size));
+  }
+
+  return grams;
+}
+
+function diceCoefficient(termA: string, termB: string): number {
+  if (!termA || !termB) return 0;
+  if (termA === termB) return 1;
+
+  const gramsA = generateCharacterNgrams(termA);
+  const gramsB = generateCharacterNgrams(termB);
+
+  let overlap = 0;
+  for (const gram of gramsA) {
+    if (gramsB.has(gram)) overlap += 1;
+  }
+
+  return (2 * overlap) / (gramsA.size + gramsB.size);
+}
+
+function getBestWordSimilarity(term: string, words: string[]): number {
+  let best = 0;
+
+  for (const word of words) {
+    if (Math.abs(word.length - term.length) > Math.max(3, Math.floor(term.length / 2))) continue;
+    const similarity = diceCoefficient(term, word);
+    if (similarity > best) best = similarity;
+    if (best >= 0.98) break;
+  }
+
+  return best;
+}
+
+function scoreChunkContent(content: string, searchTerms: SearchTerm[]): ChunkScore {
+  const normalizedContent = normalizeText(content);
+  const chunkWords = tokenizeForSearch(normalizedContent);
+  let score = 0;
+  let exactMatches = 0;
+  let fuzzyMatches = 0;
+
+  for (const term of searchTerms) {
+    if (normalizedContent.includes(term.value)) {
+      score += (10 + term.value.length) * term.weight;
+      exactMatches += 1;
+      continue;
+    }
+
+    const stemmedTerm = stripCommonSuffixes(term.value);
+    if (chunkWords.includes(term.value) || chunkWords.includes(stemmedTerm)) {
+      score += (8 + stemmedTerm.length) * term.weight;
+      exactMatches += 1;
+      continue;
+    }
+
+    if (stemmedTerm.includes(" ")) continue;
+
+    const similarity = getBestWordSimilarity(stemmedTerm, chunkWords);
+    if (similarity >= 0.9) {
+      score += Math.round((7 + stemmedTerm.length) * term.weight * similarity);
+      fuzzyMatches += 1;
+    } else if (similarity >= 0.8) {
+      score += Math.round(5 * term.weight * similarity);
+      fuzzyMatches += 1;
+    } else if (similarity >= 0.72 && stemmedTerm.length >= 4) {
+      score += Math.round(3 * term.weight * similarity);
+      fuzzyMatches += 1;
+    }
+  }
+
+  return { score, exactMatches, fuzzyMatches };
 }
 
 async function getBookContext(subject: string, userQuery: string): Promise<{ context: string; found: boolean }> {
@@ -86,20 +280,18 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
   const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const supabase = createClient(supabaseUrl, supabaseKey);
 
-  // Get ALL book IDs for this subject (both Bangla and English versions)
   const bookIds = getAllBookIds(subject);
   if (bookIds.length === 0) return { context: "", found: false };
 
-  // Fetch chunks from ALL relevant books
-  let allChunks: { content: string; page_number: number | null; book_id: string; chunk_index: number }[] = [];
-  
+  let allChunks: BookChunk[] = [];
+
   for (const bookId of bookIds) {
     const { data: chunks, error } = await supabase
       .from("book_chunks")
       .select("content, page_number, book_id, chunk_index")
       .eq("book_id", bookId)
       .order("chunk_index", { ascending: true });
-    
+
     if (!error && chunks) {
       allChunks = allChunks.concat(chunks);
     }
@@ -108,90 +300,92 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
   if (allChunks.length === 0) return { context: "", found: false };
 
   const searchTerms = generateSearchTerms(userQuery);
-  const matchedChunkIndices: Map<string, Set<number>> = new Map();
-  const matchScores: Map<string, number> = new Map();
+  const chunksByBook = new Map<string, BookChunk[]>();
+  const scoredChunkMap = new Map<string, BookChunk & ChunkScore>();
 
-  // Score each chunk by how many search terms match
-  allChunks.forEach((chunk, idx) => {
-    const normalizedContent = normalizeText(chunk.content);
-    let score = 0;
-    
-    for (const term of searchTerms) {
-      if (normalizedContent.includes(term)) {
-        // Longer terms get higher scores
-        score += term.length;
-      }
+  for (const chunk of allChunks) {
+    if (!chunksByBook.has(chunk.book_id)) {
+      chunksByBook.set(chunk.book_id, []);
     }
-    
-    if (score > 0) {
-      const key = `${chunk.book_id}_${idx}`;
-      matchScores.set(key, score);
-      
-      if (!matchedChunkIndices.has(chunk.book_id)) {
-        matchedChunkIndices.set(chunk.book_id, new Set());
-      }
-      const bookSet = matchedChunkIndices.get(chunk.book_id)!;
-      bookSet.add(idx);
-      // Add surrounding chunks for context
-      if (idx > 0) bookSet.add(idx - 1);
-      if (idx < allChunks.length - 1) bookSet.add(idx + 1);
-    }
-  });
+    chunksByBook.get(chunk.book_id)!.push(chunk);
+  }
 
-  // Collect all matched chunks with scores
-  const scoredChunks: { content: string; score: number }[] = [];
-  
-  for (const [bookId, indices] of matchedChunkIndices) {
-    const bookChunks = allChunks.filter(c => c.book_id === bookId);
-    for (const idx of indices) {
-      if (idx < bookChunks.length) {
-        const key = `${bookId}_${idx}`;
-        scoredChunks.push({
-          content: bookChunks[idx].content,
-          score: matchScores.get(key) || 1,
-        });
+  const addScoredChunk = (chunk: BookChunk, score: number, exactMatches = 0, fuzzyMatches = 0) => {
+    const key = `${chunk.book_id}_${chunk.chunk_index}`;
+    const existing = scoredChunkMap.get(key);
+
+    if (!existing || score > existing.score) {
+      scoredChunkMap.set(key, {
+        ...chunk,
+        score,
+        exactMatches,
+        fuzzyMatches,
+      });
+    }
+  };
+
+  for (const [, bookChunks] of chunksByBook) {
+    bookChunks.sort((a, b) => a.chunk_index - b.chunk_index);
+
+    for (let index = 0; index < bookChunks.length; index++) {
+      const chunk = bookChunks[index];
+      const chunkScore = scoreChunkContent(chunk.content, searchTerms);
+      if (chunkScore.score <= 0) continue;
+
+      addScoredChunk(chunk, chunkScore.score, chunkScore.exactMatches, chunkScore.fuzzyMatches);
+
+      if (index > 0) {
+        addScoredChunk(bookChunks[index - 1], Math.max(6, Math.round(chunkScore.score / 4)));
+      }
+
+      if (index < bookChunks.length - 1) {
+        addScoredChunk(bookChunks[index + 1], Math.max(6, Math.round(chunkScore.score / 4)));
       }
     }
   }
 
+  const scoredChunks = [...scoredChunkMap.values()].sort((a, b) => b.score - a.score);
+
   if (scoredChunks.length === 0) {
-    // No keyword match found — return some general content but mark as not found
-    const generalContext = allChunks.slice(0, 3).map(c => c.content).join("\n\n");
+    const generalContext = allChunks
+      .slice(0, 3)
+      .map((chunk) => `পৃষ্ঠা ${chunk.page_number ?? "?"}\n${chunk.content}`)
+      .join("\n\n");
     return { context: generalContext, found: false };
   }
 
-  // Sort by score descending, take top 12 chunks
-  scoredChunks.sort((a, b) => b.score - a.score);
   const topChunks = scoredChunks.slice(0, 12);
-  const context = topChunks.map(c => c.content).join("\n\n");
-  
-  return { context, found: true };
+  const bestChunk = topChunks[0];
+  const found = bestChunk.exactMatches > 0 || bestChunk.score >= 24 || (bestChunk.fuzzyMatches >= 2 && bestChunk.score >= 18);
+  const context = topChunks
+    .map((chunk) => `পৃষ্ঠা ${chunk.page_number ?? "?"}\n${chunk.content}`)
+    .join("\n\n");
+
+  return { context, found };
 }
 
 function getAllBookIds(subject: string): string[] {
   const bookIdMap: Record<string, string[]> = {
     math: [
-      "c3d4e5f6-a7b8-9012-cdef-234567890123",   // math (English version)
-      "e5f6a7b8-c9d0-1234-ef01-456789012345",   // math-bangla
-      "d4e5f6a7-b8c9-0123-def0-345678901234",   // math-english
+      "c3d4e5f6-a7b8-9012-cdef-234567890123",
+      "e5f6a7b8-c9d0-1234-ef01-456789012345",
+      "d4e5f6a7-b8c9-0123-def0-345678901234",
     ],
     english: [
-      "b2c3d4e5-f6a7-8901-bcde-f12345678901",   // english
+      "b2c3d4e5-f6a7-8901-bcde-f12345678901",
     ],
     bangla: [
-      "a1b2c3d4-e5f6-7890-abcd-ef1234567890",   // bangla
+      "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
     ],
   };
   return bookIdMap[subject] || [];
 }
 
-// Keep for backward compat
 function getBookId(subject: string): string {
   const ids = getAllBookIds(subject);
   return ids.length > 0 ? ids[0] : "";
 }
 
-// Extract text from message content (handles both string and multimodal)
 function extractTextFromContent(content: any): string {
   if (typeof content === "string") return content;
   if (Array.isArray(content)) {
@@ -213,7 +407,6 @@ serve(async (req) => {
 
     let systemPrompt = subjectSystemPrompts[subject] || subjectSystemPrompts.math;
 
-    // RAG: fetch relevant book context from text portion
     const lastUserMsg = [...messages].reverse().find((m: any) => m.role === "user");
     if (lastUserMsg && getAllBookIds(subject).length > 0) {
       try {
@@ -222,9 +415,9 @@ serve(async (req) => {
           const { context, found } = await getBookContext(subject, textQuery);
           if (context) {
             if (found) {
-              systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: Relevant textbook content was FOUND above. Use it to answer the student's question. Quote from the book when possible. Explain like a fun teacher talking to a child! 🎉`;
+              systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: Relevant textbook content was FOUND above after full-book keyword + fuzzy matching. Answer directly from this reference, even if the student's wording is different from the book. Do NOT say the topic is missing when the reference already matches. Quote from the book when possible and explain it like a fun teacher talking to a child! 🎉`;
             } else {
-              systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: The student's specific question was NOT directly found in the textbook. Tell the student this topic is not in their book, but OFFER to explain at Class 3 level if they want. If they agree or seem interested, give a child-friendly Class 3 level explanation.`;
+              systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: A careful full-book match could not confidently find this topic in the textbook. Only then tell the student this topic is not in their book, but OFFER to explain at Class 3 level if they want. If they agree or seem interested, give a child-friendly Class 3 level explanation.`;
             }
           }
         }
