@@ -245,6 +245,24 @@ function addWeightedTerm(termWeights: Map<string, number>, term: string, weight:
   termWeights.set(normalizedTerm, Math.max(termWeights.get(normalizedTerm) || 0, weight));
 }
 
+function expandBanglishTerms(words: string[]): string[] {
+  const expanded: string[] = [];
+  for (const word of words) {
+    const lower = word.toLowerCase();
+    const banglaEquivalents = BANGLISH_TO_BANGLA[lower];
+    if (banglaEquivalents) {
+      expanded.push(...banglaEquivalents);
+    }
+    // Also try stemmed version
+    const stemmed = stripCommonSuffixes(lower);
+    if (stemmed !== lower) {
+      const stemBangla = BANGLISH_TO_BANGLA[stemmed];
+      if (stemBangla) expanded.push(...stemBangla);
+    }
+  }
+  return [...new Set(expanded)];
+}
+
 function generateSearchTerms(query: string): SearchTerm[] {
   const normalized = normalizeText(query);
   const words = normalized.split(" ").filter((word) => word.length > 1);
@@ -255,6 +273,10 @@ function generateSearchTerms(query: string): SearchTerm[] {
   const priorityTerms = extractPriorityTerms(words);
   const termWeights = new Map<string, number>();
 
+  // Expand Banglish words to Bangla equivalents with HIGH weight
+  const banglishExpanded = expandBanglishTerms([...priorityTerms, ...meaningfulWords]);
+  banglishExpanded.forEach((term) => addWeightedTerm(termWeights, term, 8));
+
   priorityTerms.forEach((term) => addWeightedTerm(termWeights, term, 6));
   meaningfulWords.forEach((term) => addWeightedTerm(termWeights, term, 4));
   stemmedWords.forEach((term) => addWeightedTerm(termWeights, term, 3));
@@ -262,6 +284,13 @@ function generateSearchTerms(query: string): SearchTerm[] {
   const phraseSource = priorityTerms.length > 0 ? priorityTerms : meaningfulWords;
   for (let i = 0; i < phraseSource.length - 1; i++) {
     addWeightedTerm(termWeights, `${phraseSource[i]} ${phraseSource[i + 1]}`, 3);
+  }
+
+  // Also create Bangla phrase combinations
+  if (banglishExpanded.length > 1) {
+    for (let i = 0; i < banglishExpanded.length - 1; i++) {
+      addWeightedTerm(termWeights, `${banglishExpanded[i]} ${banglishExpanded[i + 1]}`, 5);
+    }
   }
 
   if (meaningfulWords.length > 0 && normalized.length <= 60) {
