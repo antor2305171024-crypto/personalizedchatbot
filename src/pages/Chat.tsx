@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Send, Loader2, Bot, User, Sparkles, Paperclip, X, FileText, Image as ImageIcon, Menu, Plus, MessageSquare, X as XIcon } from "lucide-react";
+import { ArrowLeft, Send, Loader2, Bot, User, Sparkles, Paperclip, X, FileText, Image as ImageIcon, Menu, Plus, MessageSquare, X as XIcon, MoreVertical, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -157,6 +157,7 @@ const Chat = () => {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [isRestoringHistory, setIsRestoringHistory] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
   const [chatSessions, setChatSessions] = useState<ChatSession[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -499,6 +500,47 @@ const Chat = () => {
                           <p className="text-[10px] text-muted-foreground/60 mt-1 font-body">
                             {formatTime(s.updated_at)}
                           </p>
+                        </div>
+                        {/* 3-dot menu */}
+                        <div className="relative shrink-0">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setMenuOpenId(menuOpenId === s.id ? null : s.id);
+                            }}
+                            className="w-6 h-6 flex items-center justify-center rounded-full opacity-0 group-hover:opacity-100 hover:bg-muted transition-all"
+                          >
+                            <MoreVertical className="w-3.5 h-3.5 text-muted-foreground" />
+                          </button>
+                          <AnimatePresence>
+                            {menuOpenId === s.id && (
+                              <motion.div
+                                initial={{ opacity: 0, scale: 0.9 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{ opacity: 0, scale: 0.9 }}
+                                transition={{ duration: 0.12 }}
+                                className="absolute right-0 top-7 z-50 bg-popover border border-border rounded-lg shadow-lg py-1 min-w-[120px]"
+                              >
+                                <button
+                                  onClick={async (e) => {
+                                    e.stopPropagation();
+                                    setMenuOpenId(null);
+                                    await supabase.from("chat_messages").delete().eq("session_id", s.id);
+                                    await supabase.from("chat_sessions").delete().eq("id", s.id);
+                                    if (sessionId === s.id) {
+                                      setSessionId(null);
+                                      setMessages([]);
+                                    }
+                                    loadAllSessions();
+                                  }}
+                                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-destructive hover:bg-destructive/10 transition-colors"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  {isBangla ? "ডিলিট করো" : "Delete"}
+                                </button>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
                         </div>
                       </div>
                     </button>
