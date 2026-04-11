@@ -74,6 +74,7 @@ async function getBookContext(subject: string, userQuery: string): Promise<strin
 function getBookId(subject: string): string {
   const bookIds: Record<string, string> = {
     bangla: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    english: "b2c3d4e5-f6a7-8901-bcde-f12345678901",
   };
   return bookIds[subject] || "";
 }
