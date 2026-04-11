@@ -80,7 +80,7 @@ CRITICAL RULES:
 5. Each question must have 4 options (ক/খ/গ/ঘ for Bangla, A/B/C/D for English)
 6. Make wrong options PLAUSIBLE — not obviously silly. They should be tricky enough to test real understanding
 7. DO NOT ask generic/obvious questions like "কোন শ্রেণিতে পড়ে?" — ask CONTENT-SPECIFIC questions
-8. Include the বইয়ের পৃষ্ঠা (book page) reference in explanation if available in the content
+8. In explanation, use "বইয়ের পৃষ্ঠা" (book page number) NOT "PDF Page". Look for "বইয়ের পৃষ্ঠা" in the content to find the correct page number
 
 RESPOND IN THIS EXACT JSON FORMAT (no other text):
 {
