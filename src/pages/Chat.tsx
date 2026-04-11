@@ -194,7 +194,7 @@ const Chat = () => {
       });
     }
     setChatSessions(sessionsWithPreview);
-  }, []);
+  }, [subject]);
 
   useEffect(() => {
     const deviceId = getDeviceId();
