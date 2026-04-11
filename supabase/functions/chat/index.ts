@@ -474,7 +474,7 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
   if (scoredChunks.length === 0) {
     const generalContext = allChunks
       .slice(0, 3)
-      .map((chunk) => `পৃষ্ঠা ${chunk.page_number ?? "?"}\n${chunk.content}`)
+      .map((chunk) => chunk.content)
       .join("\n\n");
     return { context: generalContext, found: false };
   }
@@ -483,7 +483,7 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
   const bestChunk = topChunks[0];
   const found = bestChunk.exactMatches > 0 || bestChunk.score >= 24 || (bestChunk.fuzzyMatches >= 2 && bestChunk.score >= 18);
   const context = topChunks
-    .map((chunk) => `পৃষ্ঠা ${chunk.page_number ?? "?"}\n${chunk.content}`)
+    .map((chunk) => chunk.content)
     .join("\n\n");
 
   return { context, found };
