@@ -4,26 +4,28 @@ import { useNavigate } from "react-router-dom";
 import { BookOpen, Star, Sparkles, Send, Loader2, Bot, X, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ReactMarkdown from "react-markdown";
+import kidsGoingToSchool from "@/assets/kids-going-to-school.png";
+import kidReading from "@/assets/kid-reading.png";
+import kidWriting from "@/assets/kid-writing.png";
 
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat`;
 
 type Msg = { role: "user" | "assistant"; content: string };
 
-// Floating animated character
-const FloatingCharacter = ({ emoji, className, delay = 0, duration = 4 }: { emoji: string; className: string; delay?: number; duration?: number }) => (
-  <motion.span
-    className={`absolute text-4xl md:text-6xl select-none pointer-events-none drop-shadow-lg ${className}`}
+// Floating cartoon character image
+const FloatingCartoon = ({ src, alt, className, delay = 0, duration = 4, size = "w-20 h-20" }: { src: string; alt: string; className: string; delay?: number; duration?: number; size?: string }) => (
+  <motion.img
+    src={src}
+    alt={alt}
+    className={`absolute select-none pointer-events-none drop-shadow-lg ${size} object-contain ${className}`}
     initial={{ opacity: 0, scale: 0 }}
-    animate={{ opacity: 1, scale: 1, y: [0, -18, 0], rotate: [0, 8, -8, 0] }}
+    animate={{ opacity: 1, scale: 1, y: [0, -12, 0] }}
     transition={{
       opacity: { delay, duration: 0.5 },
       scale: { delay, type: "spring", stiffness: 300 },
       y: { delay: delay + 0.5, duration, repeat: Infinity, ease: "easeInOut" },
-      rotate: { delay: delay + 0.3, duration: duration + 1, repeat: Infinity, ease: "easeInOut" },
     }}
-  >
-    {emoji}
-  </motion.span>
+  />
 );
 
 // Sparkle particle
@@ -146,60 +148,42 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-background relative overflow-hidden">
       {/* Sparkle particles */}
-      {[...Array(12)].map((_, i) => (
+      {[...Array(8)].map((_, i) => (
         <SparkleParticle
           key={i}
-          delay={i * 0.4}
+          delay={i * 0.5}
           x={`${10 + (i * 7) % 80}%`}
           y={`${5 + (i * 11) % 85}%`}
         />
       ))}
 
-      {/* Floating characters - more and cuter */}
-      <FloatingCharacter emoji="📚" className="top-[8%] left-[3%]" delay={0} duration={3.5} />
-      <FloatingCharacter emoji="✏️" className="top-[12%] right-[6%]" delay={0.2} duration={4.2} />
-      <FloatingCharacter emoji="🎒" className="bottom-[22%] left-[8%]" delay={0.4} duration={3.8} />
-      <FloatingCharacter emoji="🌟" className="top-[35%] right-[3%]" delay={0.6} duration={4.5} />
-      <FloatingCharacter emoji="🎨" className="bottom-[12%] right-[10%]" delay={0.8} duration={3.2} />
-      <FloatingCharacter emoji="📐" className="top-[55%] left-[2%]" delay={1} duration={4} />
-      <FloatingCharacter emoji="🦋" className="top-[5%] left-[40%]" delay={0.3} duration={5} />
-      <FloatingCharacter emoji="🌈" className="bottom-[8%] left-[35%]" delay={0.7} duration={3.6} />
-      <FloatingCharacter emoji="🎵" className="top-[25%] left-[15%]" delay={1.2} duration={4.3} />
-      <FloatingCharacter emoji="🧸" className="bottom-[30%] right-[5%]" delay={0.5} duration={3.9} />
-      <FloatingCharacter emoji="🚀" className="top-[45%] right-[15%]" delay={0.9} duration={4.1} />
+      {/* Floating cartoon characters instead of emojis */}
+      <FloatingCartoon src={kidReading} alt="পড়ছে" className="top-[8%] left-[3%] hidden md:block" delay={0} duration={3.5} size="w-24 h-24" />
+      <FloatingCartoon src={kidWriting} alt="লিখছে" className="top-[15%] right-[5%] hidden md:block" delay={0.3} duration={4} size="w-20 h-20" />
+      <FloatingCartoon src={kidReading} alt="পড়ছে" className="bottom-[15%] left-[5%] hidden md:block" delay={0.6} duration={3.8} size="w-16 h-16" />
+      <FloatingCartoon src={kidWriting} alt="লিখছে" className="bottom-[20%] right-[8%] hidden md:block" delay={0.9} duration={4.2} size="w-18 h-18" />
 
       {/* Rainbow top bar */}
       <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-kid-red via-kid-yellow via-kid-green via-kid-blue to-kid-purple" />
 
       <div className="flex flex-col items-center justify-center min-h-screen px-4 py-8 relative z-10">
-        {/* Mascot / Logo with pop-in */}
+        {/* Hero cartoon illustration */}
         <motion.div
-          initial={{ scale: 0, rotate: -180 }}
-          animate={{ scale: 1, rotate: 0 }}
+          initial={{ scale: 0, y: 50 }}
+          animate={{ scale: 1, y: 0 }}
           transition={{ type: "spring", stiffness: 200, damping: 15 }}
-          className="mb-4 relative"
+          className="mb-4"
         >
-          <div className="w-28 h-28 md:w-36 md:h-36 rounded-full bg-gradient-to-br from-kid-blue to-kid-purple flex items-center justify-center shadow-2xl relative">
-            <BookOpen className="w-14 h-14 md:w-18 md:h-18 text-primary-foreground" />
-            {/* Orbiting sparkles */}
-            <motion.div
-              className="absolute -top-2 -right-2"
-              animate={{ rotate: 360 }}
-              transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
-            >
-              <Sparkles className="w-7 h-7 text-kid-yellow drop-shadow-lg" />
-            </motion.div>
-            <motion.div
-              className="absolute -bottom-1 -left-2"
-              animate={{ rotate: -360 }}
-              transition={{ duration: 10, repeat: Infinity, ease: "linear" }}
-            >
-              <Star className="w-6 h-6 fill-kid-orange text-kid-orange drop-shadow-lg" />
-            </motion.div>
-          </div>
+          <motion.img
+            src={kidsGoingToSchool}
+            alt="স্কুলে যাচ্ছে বাচ্চারা"
+            className="w-48 h-48 md:w-64 md:h-64 object-contain drop-shadow-2xl"
+            animate={{ y: [0, -8, 0] }}
+            transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+          />
         </motion.div>
 
-        {/* Title with wave animation */}
+        {/* Title */}
         <motion.div
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
@@ -222,7 +206,7 @@ const Index = () => {
             animate={{ opacity: 1 }}
             transition={{ delay: 0.6 }}
           >
-            ক্লাস ৩ • AI শিক্ষক • তোমার সেরা বন্ধু! 🤖✨
+            ক্লাস ৩ • AI শিক্ষক • তোমার সেরা বন্ধু! ✨
           </motion.p>
           <motion.div
             className="flex items-center justify-center gap-1 mt-3"
@@ -242,7 +226,7 @@ const Index = () => {
           </motion.div>
         </motion.div>
 
-        {/* Version Selection with bouncy cards */}
+        {/* Version Selection */}
         <motion.p
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -263,13 +247,12 @@ const Index = () => {
             onClick={() => handleVersionSelect("bangla")}
             className="flex-1 group relative rounded-3xl p-6 md:p-8 bg-gradient-to-br from-kid-green to-kid-cyan text-primary-foreground shadow-xl hover:shadow-2xl transition-shadow cursor-pointer border-4 border-transparent hover:border-primary-foreground/20 overflow-hidden"
           >
-            {/* Card sparkle effect */}
             <motion.div
               className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-transparent"
               animate={{ x: ["-100%", "200%"] }}
               transition={{ duration: 3, repeat: Infinity, repeatDelay: 2 }}
             />
-            <Sparkles className="absolute top-3 right-3 w-6 h-6 opacity-60 group-hover:opacity-100 transition-opacity animate-sparkle" />
+            <Sparkles className="absolute top-3 right-3 w-6 h-6 opacity-60 group-hover:opacity-100 transition-opacity" />
             <motion.div
               className="text-5xl md:text-7xl mb-3"
               animate={{ y: [0, -5, 0] }}
@@ -296,7 +279,7 @@ const Index = () => {
               animate={{ x: ["-100%", "200%"] }}
               transition={{ duration: 3, delay: 1, repeat: Infinity, repeatDelay: 2 }}
             />
-            <Sparkles className="absolute top-3 right-3 w-6 h-6 opacity-60 group-hover:opacity-100 transition-opacity animate-sparkle" />
+            <Sparkles className="absolute top-3 right-3 w-6 h-6 opacity-60 group-hover:opacity-100 transition-opacity" />
             <motion.div
               className="text-5xl md:text-7xl mb-3"
               animate={{ y: [0, -5, 0] }}
@@ -338,7 +321,6 @@ const Index = () => {
             >
               <MessageCircle className="w-7 h-7" />
             </motion.div>
-            {/* Notification dot */}
             <motion.div
               className="absolute -top-1 -right-1 w-5 h-5 bg-kid-red rounded-full flex items-center justify-center"
               animate={{ scale: [1, 1.2, 1] }}
@@ -382,7 +364,6 @@ const Index = () => {
 
             {/* Chat Messages */}
             <div className="flex-1 overflow-y-auto p-4 space-y-3 min-h-0">
-              {/* Welcome message */}
               <motion.div
                 initial={{ opacity: 0, x: -20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -398,60 +379,59 @@ const Index = () => {
                 </div>
               </motion.div>
 
-              {/* Quick question chips (show when no messages) */}
               {messages.length === 0 && (
                 <motion.div
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.3 }}
-                  className="flex flex-wrap gap-2 pl-10"
+                  className="flex flex-wrap gap-2"
                 >
                   {quickQuestions.map((q, i) => (
-                    <motion.button
+                    <button
                       key={i}
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => { setInput(q); }}
-                      className="px-3 py-1.5 bg-kid-purple/10 hover:bg-kid-purple/20 text-foreground text-xs rounded-full font-body border border-kid-purple/20 transition-colors"
+                      onClick={() => {
+                        setInput(q);
+                        setTimeout(() => sendMessage(), 100);
+                      }}
+                      className="text-xs bg-kid-purple/10 text-kid-purple border border-kid-purple/20 rounded-full px-3 py-1.5 hover:bg-kid-purple/20 transition-colors font-body"
                     >
                       {q}
-                    </motion.button>
+                    </button>
                   ))}
                 </motion.div>
               )}
 
-              {/* Chat messages */}
-              {messages.map((msg, i) => (
+              {messages.map((m, i) => (
                 <motion.div
                   key={i}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className={`flex gap-2 ${msg.role === "user" ? "justify-end" : ""}`}
+                  className={`flex gap-2 ${m.role === "user" ? "justify-end" : ""}`}
                 >
-                  {msg.role === "assistant" && (
+                  {m.role === "assistant" && (
                     <div className="w-8 h-8 rounded-full bg-gradient-to-br from-kid-purple to-kid-blue flex items-center justify-center shrink-0 mt-0.5">
                       <Bot className="w-4 h-4 text-primary-foreground" />
                     </div>
                   )}
                   <div
-                    className={`rounded-2xl px-3 py-2.5 max-w-[80%] text-sm leading-relaxed ${
-                      msg.role === "user"
-                        ? "bg-primary text-primary-foreground rounded-tr-sm"
+                    className={`rounded-2xl px-3 py-2.5 max-w-[80%] text-sm font-body ${
+                      m.role === "user"
+                        ? "bg-gradient-to-r from-kid-blue to-kid-purple text-primary-foreground rounded-tr-sm"
                         : "bg-muted text-foreground rounded-tl-sm"
                     }`}
                   >
-                    {msg.role === "assistant" ? (
-                      <div className="prose prose-sm max-w-none text-foreground font-body [&_p]:mb-1">
-                        <ReactMarkdown>{msg.content}</ReactMarkdown>
+                    {m.role === "assistant" ? (
+                      <div className="prose prose-sm max-w-none dark:prose-invert [&>p]:mb-1.5 [&>ul]:mb-1.5 [&>ol]:mb-1.5">
+                        <ReactMarkdown>{m.content}</ReactMarkdown>
                       </div>
                     ) : (
-                      <span className="font-body">{msg.content}</span>
+                      <p>{m.content}</p>
                     )}
                   </div>
                 </motion.div>
               ))}
 
-              {isLoading && messages[messages.length - 1]?.role === "user" && (
+              {isLoading && messages[messages.length - 1]?.role !== "assistant" && (
                 <div className="flex gap-2">
                   <div className="w-8 h-8 rounded-full bg-gradient-to-br from-kid-purple to-kid-blue flex items-center justify-center shrink-0">
                     <Bot className="w-4 h-4 text-primary-foreground" />
@@ -465,31 +445,24 @@ const Index = () => {
             </div>
 
             {/* Chat Input */}
-            <div className="p-3 border-t border-border bg-card shrink-0">
-              <div className="flex items-center gap-2">
+            <div className="p-3 border-t border-border shrink-0">
+              <div className="flex gap-2">
                 <input
                   ref={inputRef}
-                  type="text"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }}
-                  placeholder="তোমার প্রশ্ন লেখো... ✍️"
-                  className="flex-1 bg-muted rounded-full px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-2 focus:ring-kid-purple/40 font-body"
-                  disabled={isLoading}
+                  onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && sendMessage()}
+                  placeholder="তোমার প্রশ্ন লেখো..."
+                  className="flex-1 bg-muted rounded-full px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-kid-purple/50 font-body"
                 />
-                <motion.button
-                  whileHover={{ scale: 1.1 }}
-                  whileTap={{ scale: 0.9 }}
+                <Button
                   onClick={sendMessage}
                   disabled={isLoading || !input.trim()}
-                  className="w-10 h-10 rounded-full bg-gradient-to-br from-kid-purple to-kid-blue flex items-center justify-center text-primary-foreground disabled:opacity-50 shrink-0"
+                  size="icon"
+                  className="rounded-full bg-gradient-to-r from-kid-purple to-kid-blue text-primary-foreground shrink-0 w-10 h-10"
                 >
-                  {isLoading ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Send className="w-4 h-4" />
-                  )}
-                </motion.button>
+                  {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                </Button>
               </div>
             </div>
           </motion.div>
