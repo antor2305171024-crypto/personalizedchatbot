@@ -99,6 +99,30 @@ const BANGLA_SUFFIXES = [
 
 const BANGLA_VOWEL_SIGNS = new Set(["া", "ি", "ী", "ু", "ূ", "ৃ", "ে", "ৈ", "ো", "ৌ"]);
 
+// Common Banglish → Bangla word mappings for educational queries
+const BANGLISH_TO_BANGLA: Record<string, string[]> = {
+  "jog": ["যোগ"], "biog": ["বিয়োগ"], "gun": ["গুণ"], "bhag": ["ভাগ"], "songkha": ["সংখ্যা"],
+  "shongkha": ["সংখ্যা"], "sonkha": ["সংখ্যা"], "taka": ["টাকা"], "poisa": ["পয়সা"],
+  "somoy": ["সময়"], "ghori": ["ঘড়ি"], "map": ["মাপ"], "porimap": ["পরিমাপ"],
+  "jyamiti": ["জ্যামিতি"], "geometry": ["জ্যামিতি"], "triangle": ["ত্রিভুজ"],
+  "tribhuj": ["ত্রিভুজ"], "chokkon": ["চতুর্ভুজ"], "britto": ["বৃত্ত"],
+  "topto": ["তপ্ত"], "talgach": ["তালগাছ"], "talgas": ["তালগাছ"], "kobita": ["কবিতা"],
+  "golpo": ["গল্প"], "golpota": ["গল্পটা", "গল্প"], "kobitata": ["কবিতাটা", "কবিতা"],
+  "ortho": ["অর্থ"], "mane": ["মানে"], "shobdo": ["শব্দ"], "sobdo": ["শব্দ"],
+  "shobder": ["শব্দের"], "sobder": ["শব্দের"], "boi": ["বই"], "page": ["পৃষ্ঠা"],
+  "prishtha": ["পৃষ্ঠা"], "uttor": ["উত্তর"], "proshno": ["প্রশ্ন"],
+  "shikhao": ["শেখাও"], "shekao": ["শেখাও"], "bolo": ["বলো"], "bujhao": ["বোঝাও"],
+  "niyom": ["নিয়ম"], "niom": ["নিয়ম"], "formula": ["সূত্র"], "sutro": ["সূত্র"],
+  "sesh": ["শেষ"], "shuru": ["শুরু"], "notun": ["নতুন"], "purano": ["পুরানো"],
+  "boro": ["বড়"], "choto": ["ছোট"], "soman": ["সমান"], "beshi": ["বেশি"], "kom": ["কম"],
+  "vognangso": ["ভগ্নাংশ"], "bhognangso": ["ভগ্নাংশ"], "fraction": ["ভগ্নাংশ"],
+  "addition": ["যোগ"], "subtraction": ["বিয়োগ"], "multiplication": ["গুণ"], "division": ["ভাগ"],
+  "lesson": ["পাঠ"], "path": ["পাঠ"], "chapter": ["অধ্যায়"], "odhyay": ["অধ্যায়"],
+  "muktijuddho": ["মুক্তিযুদ্ধ"], "rajarbag": ["রাজারবাগ"], "shadhinota": ["স্বাধীনতা"],
+  "bangladesh": ["বাংলাদেশ"], "dhaka": ["ঢাকা"],
+  "shorol": ["সরল"], "kठিন": ["কঠিন"], "kothin": ["কঠিন"], "sohoj": ["সহজ"],
+};
+
 const BANGLA_TO_ROMAN_MAP: Record<string, string> = {
   "অ": "o", "আ": "a", "া": "a", "ই": "i", "ি": "i", "ঈ": "i", "ী": "i", "উ": "u", "ু": "u", "ঊ": "u", "ূ": "u",
   "ঋ": "ri", "ৃ": "ri", "এ": "e", "ে": "e", "ঐ": "oi", "ৈ": "oi", "ও": "o", "ো": "o", "ঔ": "ou", "ৌ": "ou",
@@ -221,6 +245,24 @@ function addWeightedTerm(termWeights: Map<string, number>, term: string, weight:
   termWeights.set(normalizedTerm, Math.max(termWeights.get(normalizedTerm) || 0, weight));
 }
 
+function expandBanglishTerms(words: string[]): string[] {
+  const expanded: string[] = [];
+  for (const word of words) {
+    const lower = word.toLowerCase();
+    const banglaEquivalents = BANGLISH_TO_BANGLA[lower];
+    if (banglaEquivalents) {
+      expanded.push(...banglaEquivalents);
+    }
+    // Also try stemmed version
+    const stemmed = stripCommonSuffixes(lower);
+    if (stemmed !== lower) {
+      const stemBangla = BANGLISH_TO_BANGLA[stemmed];
+      if (stemBangla) expanded.push(...stemBangla);
+    }
+  }
+  return [...new Set(expanded)];
+}
+
 function generateSearchTerms(query: string): SearchTerm[] {
   const normalized = normalizeText(query);
   const words = normalized.split(" ").filter((word) => word.length > 1);
@@ -231,6 +273,10 @@ function generateSearchTerms(query: string): SearchTerm[] {
   const priorityTerms = extractPriorityTerms(words);
   const termWeights = new Map<string, number>();
 
+  // Expand Banglish words to Bangla equivalents with HIGH weight
+  const banglishExpanded = expandBanglishTerms([...priorityTerms, ...meaningfulWords]);
+  banglishExpanded.forEach((term) => addWeightedTerm(termWeights, term, 8));
+
   priorityTerms.forEach((term) => addWeightedTerm(termWeights, term, 6));
   meaningfulWords.forEach((term) => addWeightedTerm(termWeights, term, 4));
   stemmedWords.forEach((term) => addWeightedTerm(termWeights, term, 3));
@@ -238,6 +284,13 @@ function generateSearchTerms(query: string): SearchTerm[] {
   const phraseSource = priorityTerms.length > 0 ? priorityTerms : meaningfulWords;
   for (let i = 0; i < phraseSource.length - 1; i++) {
     addWeightedTerm(termWeights, `${phraseSource[i]} ${phraseSource[i + 1]}`, 3);
+  }
+
+  // Also create Bangla phrase combinations
+  if (banglishExpanded.length > 1) {
+    for (let i = 0; i < banglishExpanded.length - 1; i++) {
+      addWeightedTerm(termWeights, `${banglishExpanded[i]} ${banglishExpanded[i + 1]}`, 5);
+    }
   }
 
   if (meaningfulWords.length > 0 && normalized.length <= 60) {
