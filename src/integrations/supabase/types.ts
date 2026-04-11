@@ -14,65 +14,7 @@ export type Database = {
   }
   public: {
     Tables: {
-      book_chunks: {
-        Row: {
-          book_id: string
-          chunk_index: number
-          content: string
-          created_at: string
-          id: string
-          page_number: number | null
-        }
-        Insert: {
-          book_id: string
-          chunk_index: number
-          content: string
-          created_at?: string
-          id?: string
-          page_number?: number | null
-        }
-        Update: {
-          book_id?: string
-          chunk_index?: number
-          content?: string
-          created_at?: string
-          id?: string
-          page_number?: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "book_chunks_book_id_fkey"
-            columns: ["book_id"]
-            isOneToOne: false
-            referencedRelation: "books"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      books: {
-        Row: {
-          created_at: string
-          file_path: string
-          id: string
-          subject: string
-          title: string
-        }
-        Insert: {
-          created_at?: string
-          file_path: string
-          id?: string
-          subject: string
-          title: string
-        }
-        Update: {
-          created_at?: string
-          file_path?: string
-          id?: string
-          subject?: string
-          title?: string
-        }
-        Relationships: []
-      }
+      [_ in never]: never
     }
     Views: {
       [_ in never]: never
