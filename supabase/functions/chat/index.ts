@@ -541,14 +541,70 @@ serve(async (req) => {
     const lastUserMsg = [...messages].reverse().find((m: any) => m.role === "user");
     if (lastUserMsg && getAllBookIds(subject).length > 0) {
       try {
-        const textQuery = extractTextFromContent(lastUserMsg.content);
+        let textQuery = extractTextFromContent(lastUserMsg.content);
         if (textQuery) {
-          const { context, found } = await getBookContext(subject, textQuery);
-          if (context) {
-            if (found) {
-              systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: Relevant textbook content was FOUND above after full-book keyword + fuzzy matching. Answer directly from this reference, even if the student's wording is different from the book. Do NOT say the topic is missing when the reference already matches. Quote from the book when possible and explain it like a fun teacher talking to a child! 🎉`;
-            } else {
-              systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: A careful full-book match could not confidently find this topic in the textbook. Only then tell the student this topic is not in their book, but OFFER to explain at Class 3 level if they want. If they agree or seem interested, give a child-friendly Class 3 level explanation.`;
+          // If query has Latin letters (Banglish), use AI to translate to Bengali first
+          if (/[a-zA-Z]/.test(textQuery) && /[a-zA-Z]{2,}/.test(textQuery)) {
+            try {
+              const translationResp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+                method: "POST",
+                headers: {
+                  Authorization: `Bearer ${LOVABLE_API_KEY}`,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                  model: "google/gemini-2.5-flash-lite",
+                  messages: [
+                    { role: "system", content: "You are a Banglish to Bengali translator. Convert the Banglish (Bengali written in English letters) input to proper Bengali script. Output ONLY the Bengali translation, nothing else. If input is already in Bengali or English, output it as-is. Keep English technical/math terms in English." },
+                    { role: "user", content: textQuery },
+                  ],
+                }),
+              });
+              if (translationResp.ok) {
+                const translationData = await translationResp.json();
+                const translatedText = translationData.choices?.[0]?.message?.content?.trim();
+                if (translatedText && translatedText.length > 0) {
+                  console.log(`Banglish translation: "${textQuery}" → "${translatedText}"`);
+                  // Search with BOTH original Banglish AND translated Bengali
+                  const { context: ctx1, found: found1 } = await getBookContext(subject, translatedText);
+                  const { context: ctx2, found: found2 } = await getBookContext(subject, textQuery);
+                  
+                  // Use whichever search found better results
+                  const found = found1 || found2;
+                  let context = "";
+                  if (found1 && found2) {
+                    // Merge and deduplicate
+                    const allContext = new Set([...ctx1.split("\n\n"), ...ctx2.split("\n\n")]);
+                    context = [...allContext].slice(0, 12).join("\n\n");
+                  } else {
+                    context = found1 ? ctx1 : ctx2;
+                  }
+                  
+                  if (context) {
+                    if (found) {
+                      systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: Relevant textbook content was FOUND above after full-book keyword + fuzzy matching. Answer directly from this reference, even if the student's wording is different from the book. Do NOT say the topic is missing when the reference already matches. Quote from the book when possible and explain it like a fun teacher talking to a child! 🎉`;
+                    } else {
+                      systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: A careful full-book match could not confidently find this topic in the textbook. Only then tell the student this topic is not in their book, but OFFER to explain at Class 3 level if they want. If they agree or seem interested, give a child-friendly Class 3 level explanation.`;
+                    }
+                  }
+                  // Skip the normal search below since we already handled it
+                  textQuery = "";
+                }
+              }
+            } catch (translationErr) {
+              console.error("Banglish translation error:", translationErr);
+              // Fall through to normal search
+            }
+          }
+          
+          if (textQuery) {
+            const { context, found } = await getBookContext(subject, textQuery);
+            if (context) {
+              if (found) {
+                systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: Relevant textbook content was FOUND above after full-book keyword + fuzzy matching. Answer directly from this reference, even if the student's wording is different from the book. Do NOT say the topic is missing when the reference already matches. Quote from the book when possible and explain it like a fun teacher talking to a child! 🎉`;
+              } else {
+                systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: A careful full-book match could not confidently find this topic in the textbook. Only then tell the student this topic is not in their book, but OFFER to explain at Class 3 level if they want. If they agree or seem interested, give a child-friendly Class 3 level explanation.`;
+              }
             }
           }
         }
