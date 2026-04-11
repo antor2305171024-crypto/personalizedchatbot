@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Send, Loader2, Bot, User, Sparkles, ImagePlus, X } from "lucide-react";
+import { ArrowLeft, Send, Loader2, Bot, User, Sparkles, Paperclip, X, FileText, Image as ImageIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -10,6 +10,14 @@ import { supabase } from "@/integrations/supabase/client";
 
 type MessageContent = string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
 type Msg = { role: "user" | "assistant"; content: MessageContent };
+
+type AttachedFile = {
+  name: string;
+  type: "image" | "text" | "pdf";
+  preview?: string; // base64 for images
+  extractedText?: string; // for PDFs and text files
+  base64?: string; // for images
+};
 
 const subjectInfo: Record<string, { emoji: string; nameBn: string; nameEn: string; color: string }> = {
   math: { emoji: "🔢", nameBn: "গণিত", nameEn: "Mathematics", color: "from-kid-orange to-kid-yellow" },
@@ -42,6 +50,42 @@ function getImageUrl(content: MessageContent): string | null {
   if (typeof content === "string") return null;
   const img = content.find((p) => p.type === "image_url") as any;
   return img?.image_url?.url || null;
+}
+
+async function extractPdfText(file: File): Promise<string> {
+  const pdfjsLib = await import("pdfjs-dist");
+  pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
+  
+  const arrayBuffer = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  let fullText = "";
+  
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const textContent = await page.getTextContent();
+    const pageText = textContent.items.map((item: any) => item.str).join(" ");
+    fullText += `\n--- পৃষ্ঠা ${i} ---\n${pageText}\n`;
+  }
+  
+  return fullText.trim();
+}
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function readTextFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsText(file);
+  });
 }
 
 async function streamChat({
@@ -92,15 +136,6 @@ async function streamChat({
   onDone();
 }
 
-function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
 const Chat = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -111,7 +146,8 @@ const Chat = () => {
 
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [attachedFile, setAttachedFile] = useState<AttachedFile | null>(null);
+  const [isProcessingFile, setIsProcessingFile] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [isRestoringHistory, setIsRestoringHistory] = useState(true);
@@ -166,30 +202,90 @@ const Chat = () => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/")) return;
-    if (file.size > 5 * 1024 * 1024) {
-      alert(isBangla ? "ছবি ৫MB এর বেশি হতে পারবে না" : "Image must be less than 5MB");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+
+    const maxSize = 10 * 1024 * 1024; // 10MB
+    if (file.size > maxSize) {
+      alert(isBangla ? "ফাইল ১০MB এর বেশি হতে পারবে না" : "File must be less than 10MB");
       return;
     }
-    const base64 = await fileToBase64(file);
-    setImagePreview(base64);
-    if (fileInputRef.current) fileInputRef.current.value = "";
+
+    setIsProcessingFile(true);
+
+    try {
+      // Image files
+      if (file.type.startsWith("image/")) {
+        const base64 = await fileToBase64(file);
+        setAttachedFile({ name: file.name, type: "image", preview: base64, base64 });
+      }
+      // PDF files
+      else if (file.type === "application/pdf" || file.name.endsWith(".pdf")) {
+        const text = await extractPdfText(file);
+        setAttachedFile({ name: file.name, type: "pdf", extractedText: text });
+      }
+      // Text-based files (txt, md, csv, json, etc.)
+      else if (
+        file.type.startsWith("text/") ||
+        file.name.match(/\.(txt|md|csv|json|xml|html|log|rtf)$/i)
+      ) {
+        const text = await readTextFile(file);
+        setAttachedFile({ name: file.name, type: "text", extractedText: text });
+      }
+      // Word docs - read as text (basic)
+      else if (file.name.match(/\.(doc|docx)$/i)) {
+        // For .docx we try to extract as text, won't be perfect but useful
+        const text = await readTextFile(file);
+        if (text && text.length > 50) {
+          setAttachedFile({ name: file.name, type: "text", extractedText: text });
+        } else {
+          alert(isBangla 
+            ? "Word ফাইল পড়া যাচ্ছে না। দয়া করে ছবি তুলে পাঠাও বা PDF হিসেবে সেভ করো।" 
+            : "Cannot read Word file. Please take a photo or save as PDF.");
+        }
+      }
+      else {
+        alert(isBangla
+          ? "এই ফাইল টাইপ সাপোর্ট করে না। ছবি, PDF, বা টেক্সট ফাইল পাঠাও।"
+          : "This file type is not supported. Send an image, PDF, or text file.");
+      }
+    } catch (err) {
+      console.error("File processing error:", err);
+      alert(isBangla ? "ফাইল পড়তে সমস্যা হয়েছে" : "Error processing file");
+    } finally {
+      setIsProcessingFile(false);
+    }
   };
 
   const send = async () => {
     const text = input.trim();
-    if ((!text && !imagePreview) || isLoading) return;
+    if ((!text && !attachedFile) || isLoading) return;
     setInput("");
 
     let userContent: MessageContent;
-    if (imagePreview) {
+    let dbSaveText = text;
+
+    if (attachedFile) {
       const parts: MessageContent = [];
-      if (text) parts.push({ type: "text", text });
-      else parts.push({ type: "text", text: isBangla ? "এই ছবিটি দেখো এবং সাহায্য করো" : "Look at this image and help me" });
-      parts.push({ type: "image_url", image_url: { url: imagePreview } });
+      
+      if (attachedFile.type === "image") {
+        // For images, send as multimodal
+        if (text) parts.push({ type: "text", text });
+        else parts.push({ type: "text", text: isBangla ? "এই ছবিটি দেখো এবং সাহায্য করো" : "Look at this image and help me" });
+        parts.push({ type: "image_url", image_url: { url: attachedFile.base64! } });
+        dbSaveText = (text || "ছবি") + " [📷 ছবি সংযুক্ত]";
+      } else {
+        // For text/PDF, include extracted text in the message
+        const fileContext = `--- ফাইল: ${attachedFile.name} ---\n${attachedFile.extractedText}\n--- ফাইল শেষ ---`;
+        const fullText = text 
+          ? `${text}\n\n${fileContext}`
+          : `${isBangla ? "এই ফাইলটি দেখো এবং সাহায্য করো" : "Look at this file and help me"}\n\n${fileContext}`;
+        parts.push({ type: "text", text: fullText });
+        dbSaveText = (text || "ফাইল") + ` [📎 ${attachedFile.name}]`;
+      }
+      
       userContent = parts;
     } else {
       userContent = text;
@@ -197,11 +293,10 @@ const Chat = () => {
 
     const userMsg: Msg = { role: "user", content: userContent };
     setMessages((prev) => [...prev, userMsg]);
-    setImagePreview(null);
+    setAttachedFile(null);
     setIsLoading(true);
 
-    // Save text portion to DB
-    await saveMessage("user", getTextContent(userContent) + (hasImage(userContent) ? " [📷 ছবি সংযুক্ত]" : ""));
+    await saveMessage("user", dbSaveText);
 
     let assistantSoFar = "";
     const upsert = (chunk: string) => {
@@ -240,8 +335,14 @@ const Chat = () => {
   };
 
   const greeting = isBangla
-    ? `হ্যালো! 👋 আমি তোমার ${info.nameBn} শিক্ষক। যেকোনো প্রশ্ন করো বা ছবি পাঠাও, আমি সাহায্য করবো! 😊📷`
-    : `Hello! 👋 I'm your ${info.nameEn} teacher. Ask me anything or send an image and I'll help! 😊📷`;
+    ? `হ্যালো! 👋 আমি তোমার ${info.nameBn} শিক্ষক। যেকোনো প্রশ্ন করো, ছবি বা ফাইল পাঠাও — আমি সাহায্য করবো! 😊📷📎`
+    : `Hello! 👋 I'm your ${info.nameEn} teacher. Ask anything, send images or files — I'll help! 😊📷📎`;
+
+  const getFileIcon = () => {
+    if (!attachedFile) return null;
+    if (attachedFile.type === "image") return <ImageIcon className="w-4 h-4" />;
+    return <FileText className="w-4 h-4" />;
+  };
 
   return (
     <div className="h-screen flex flex-col bg-background">
@@ -260,7 +361,7 @@ const Chat = () => {
               {isBangla ? info.nameBn : info.nameEn} {isBangla ? "শিক্ষক" : "Teacher"} 🤖
             </h1>
             <p className="text-xs text-muted-foreground font-body">
-              {isBangla ? "ক্লাস ৩ • AI সহায়ক • 📷 ছবি সাপোর্ট" : "Class 3 • AI Assistant • 📷 Image Support"}
+              {isBangla ? "ক্লাস ৩ • AI সহায়ক • 📷📎 ফাইল সাপোর্ট" : "Class 3 • AI Assistant • 📷📎 File Support"}
             </p>
           </div>
           <div className="ml-auto flex items-center gap-1 px-2 py-1 rounded-full bg-kid-green/20">
@@ -273,7 +374,6 @@ const Chat = () => {
       {/* Messages */}
       <ScrollArea className="flex-1 px-4 py-4">
         <div className="max-w-3xl mx-auto space-y-4">
-          {/* Welcome */}
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="flex gap-3">
             <div className={`w-9 h-9 rounded-full bg-gradient-to-br ${info.color} flex items-center justify-center shrink-0 mt-1`}>
               <Bot className="w-5 h-5 text-primary-foreground" />
@@ -356,22 +456,45 @@ const Chat = () => {
         </div>
       </ScrollArea>
 
-      {/* Image Preview */}
-      {imagePreview && (
+      {/* File Preview */}
+      {(attachedFile || isProcessingFile) && (
         <div className="shrink-0 border-t border-border bg-card/80 px-4 py-2">
           <div className="max-w-3xl mx-auto flex items-center gap-2">
-            <div className="relative">
-              <img src={imagePreview} alt="preview" className="h-16 w-16 rounded-lg object-cover border border-border" />
-              <button
-                onClick={() => setImagePreview(null)}
-                className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </div>
-            <span className="text-xs text-muted-foreground font-body">
-              {isBangla ? "📷 ছবি সংযুক্ত — প্রশ্ন লিখে পাঠাও!" : "📷 Image attached — type your question and send!"}
-            </span>
+            {isProcessingFile ? (
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span className="text-xs font-body">{isBangla ? "ফাইল প্রসেস হচ্ছে..." : "Processing file..."}</span>
+              </div>
+            ) : attachedFile && (
+              <>
+                <div className="relative">
+                  {attachedFile.type === "image" && attachedFile.preview ? (
+                    <img src={attachedFile.preview} alt="preview" className="h-14 w-14 rounded-lg object-cover border border-border" />
+                  ) : (
+                    <div className="h-14 w-14 rounded-lg border border-border bg-muted flex flex-col items-center justify-center gap-1">
+                      {getFileIcon()}
+                      <span className="text-[8px] text-muted-foreground uppercase font-bold">
+                        {attachedFile.name.split(".").pop()}
+                      </span>
+                    </div>
+                  )}
+                  <button
+                    onClick={() => setAttachedFile(null)}
+                    className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+                <div className="flex flex-col min-w-0">
+                  <span className="text-xs font-medium text-foreground truncate">{attachedFile.name}</span>
+                  <span className="text-[10px] text-muted-foreground font-body">
+                    {attachedFile.type === "image" 
+                      ? (isBangla ? "📷 ছবি সংযুক্ত" : "📷 Image attached")
+                      : (isBangla ? `📎 ${attachedFile.extractedText?.length || 0} অক্ষর extract হয়েছে` : `📎 ${attachedFile.extractedText?.length || 0} chars extracted`)}
+                  </span>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -382,18 +505,18 @@ const Chat = () => {
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/*"
+            accept="image/*,.pdf,.txt,.md,.csv,.json,.xml,.doc,.docx,.rtf"
             className="hidden"
-            onChange={handleImageSelect}
+            onChange={handleFileSelect}
           />
           <Button
             variant="ghost"
             size="icon"
             onClick={() => fileInputRef.current?.click()}
             className="rounded-xl h-11 w-11 p-0 shrink-0 text-muted-foreground hover:text-foreground"
-            disabled={isLoading}
+            disabled={isLoading || isProcessingFile}
           >
-            <ImagePlus className="w-5 h-5" />
+            <Paperclip className="w-5 h-5" />
           </Button>
           <div className="relative flex-1">
             <Textarea
@@ -401,14 +524,14 @@ const Chat = () => {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder={isBangla ? "তোমার প্রশ্ন লেখো বা ছবি পাঠাও... ✏️📷" : "Type your question or send an image... ✏️📷"}
+              placeholder={isBangla ? "তোমার প্রশ্ন লেখো বা ফাইল পাঠাও... ✏️📎" : "Type your question or send a file... ✏️📎"}
               className="min-h-[44px] max-h-[120px] resize-none rounded-xl pr-4 font-body text-sm bg-background border-border focus-visible:ring-primary"
               rows={1}
             />
           </div>
           <Button
             onClick={send}
-            disabled={(!input.trim() && !imagePreview) || isLoading}
+            disabled={(!input.trim() && !attachedFile) || isLoading || isProcessingFile}
             className={`rounded-xl h-11 w-11 p-0 bg-gradient-to-br ${info.color} hover:opacity-90 transition-opacity`}
           >
             {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
@@ -416,7 +539,7 @@ const Chat = () => {
         </div>
         <p className="text-center text-xs text-muted-foreground mt-2 font-body flex items-center justify-center gap-1">
           <Sparkles className="w-3 h-3" />
-          {isBangla ? "AI দ্বারা চালিত • ক্লাস ৩ • 📷 ছবি সাপোর্ট" : "Powered by AI • Class 3 • 📷 Image Support"}
+          {isBangla ? "AI দ্বারা চালিত • ক্লাস ৩ • 📷📎 ছবি ও ফাইল সাপোর্ট" : "Powered by AI • Class 3 • 📷📎 Image & File Support"}
         </p>
       </div>
     </div>
