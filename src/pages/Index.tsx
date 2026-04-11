@@ -421,9 +421,9 @@ const Index = () => {
                     }`}
                   >
                     {m.role === "assistant" ? (
-                      <ReactMarkdown className="prose prose-sm max-w-none dark:prose-invert [&>p]:mb-1.5 [&>ul]:mb-1.5 [&>ol]:mb-1.5">
-                        {m.content}
-                      </ReactMarkdown>
+                      <div className="prose prose-sm max-w-none dark:prose-invert [&>p]:mb-1.5 [&>ul]:mb-1.5 [&>ol]:mb-1.5">
+                        <ReactMarkdown>{m.content}</ReactMarkdown>
+                      </div>
                     ) : (
                       <p>{m.content}</p>
                     )}
