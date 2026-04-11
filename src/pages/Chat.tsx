@@ -156,12 +156,13 @@ const Chat = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [isRestoringHistory, setIsRestoringHistory] = useState(true);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true); // default open on desktop
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
   const [chatSessions, setChatSessions] = useState<ChatSession[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const isMobile = typeof window !== "undefined" && window.innerWidth < 1024;
 
   // Load all sessions for sidebar
   const loadAllSessions = useCallback(async () => {
@@ -309,7 +310,6 @@ const Chat = () => {
     setIsRestoringHistory(true);
     setMessages([]);
     setSessionId(sid);
-    setSidebarOpen(false);
 
     // Find session info to update URL
     const session = chatSessions.find(s => s.id === sid);
@@ -446,9 +446,9 @@ const Chat = () => {
 
   return (
     <div className="h-screen flex bg-background relative">
-      {/* Sidebar Overlay */}
+      {/* Sidebar Overlay - mobile only */}
       <AnimatePresence>
-        {sidebarOpen && (
+        {sidebarOpen && isMobile && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -459,126 +459,128 @@ const Chat = () => {
         )}
       </AnimatePresence>
 
-      {/* Sidebar */}
-      <AnimatePresence>
-        {sidebarOpen && (
-          <motion.aside
-            initial={{ x: -280 }}
-            animate={{ x: 0 }}
-            exit={{ x: -280 }}
-            transition={{ type: "spring", damping: 25, stiffness: 300 }}
-            className="fixed lg:relative z-50 h-full w-[270px] bg-card border-r border-border flex flex-col shadow-xl"
+      {/* Sidebar - Gemini style */}
+      <motion.aside
+        initial={false}
+        animate={{ 
+          width: sidebarOpen ? 270 : 0,
+          opacity: sidebarOpen ? 1 : 0,
+        }}
+        transition={{ type: "spring", damping: 25, stiffness: 300 }}
+        className={`${isMobile ? 'fixed z-50' : 'relative'} h-full bg-card border-r border-border flex flex-col shadow-lg overflow-hidden`}
+        style={{ minWidth: sidebarOpen ? 270 : 0 }}
+      >
+        {/* Sidebar Header */}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-border shrink-0" style={{ minWidth: 270 }}>
+          <h2 className="text-sm font-bold text-foreground font-display flex items-center gap-2">
+            <MessageSquare className="w-4 h-4 text-primary" />
+            {isBangla ? "চ্যাট হিস্ট্রি" : "Chat History"}
+          </h2>
+          <Button variant="ghost" size="icon" className="w-8 h-8 rounded-full" onClick={() => setSidebarOpen(false)}>
+            <XIcon className="w-4 h-4" />
+          </Button>
+        </div>
+
+        {/* New Chat Button */}
+        <div className="px-3 py-2 shrink-0" style={{ minWidth: 270 }}>
+          <Button
+            onClick={startNewChat}
+            variant="outline"
+            className="w-full justify-start gap-2 rounded-xl h-10 text-sm font-body border-dashed hover:bg-primary/10 hover:border-primary"
           >
-            {/* Sidebar Header */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-              <h2 className="text-sm font-bold text-foreground font-display flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-primary" />
-                {isBangla ? "চ্যাট হিস্ট্রি" : "Chat History"}
-              </h2>
-              <Button variant="ghost" size="icon" className="w-8 h-8 rounded-full" onClick={() => setSidebarOpen(false)}>
-                <XIcon className="w-4 h-4" />
-              </Button>
-            </div>
+            <Plus className="w-4 h-4" />
+            {isBangla ? "নতুন চ্যাট" : "New Chat"}
+          </Button>
+        </div>
 
-            {/* New Chat Button */}
-            <div className="px-3 py-2">
-              <Button
-                onClick={startNewChat}
-                variant="outline"
-                className="w-full justify-start gap-2 rounded-xl h-10 text-sm font-body border-dashed hover:bg-primary/10 hover:border-primary"
-              >
-                <Plus className="w-4 h-4" />
-                {isBangla ? "নতুন চ্যাট" : "New Chat"}
-              </Button>
-            </div>
-
-            {/* Sessions List */}
-            <ScrollArea className="flex-1 px-2">
-              <div className="space-y-1 py-1">
-                {chatSessions.map((s) => {
-                  const isActive = s.id === sessionId;
-                  const sInfo = subjectInfo[s.subject] || subjectInfo.math;
-                  return (
-                    <button
-                      key={s.id}
-                      onClick={() => switchToSession(s.id)}
-                      className={`w-full text-left px-3 py-2.5 rounded-xl transition-all group ${
-                        isActive
-                          ? "bg-primary/10 border border-primary/30"
-                          : "hover:bg-muted/60 border border-transparent"
-                      }`}
-                    >
-                      <div className="flex items-start gap-2.5">
-                        <span className="text-base mt-0.5 shrink-0">{getSubjectEmoji(s.subject)}</span>
-                        <div className="min-w-0 flex-1">
-                          <p className={`text-xs font-medium truncate leading-tight ${
-                            isActive ? "text-primary" : "text-foreground"
-                          }`}>
-                            {sInfo[isBangla ? "nameBn" : "nameEn"]}
-                          </p>
-                          <p className="text-[11px] text-muted-foreground line-clamp-2 leading-snug mt-0.5 font-body">
-                            {s.preview}
-                          </p>
-                          <p className="text-[10px] text-muted-foreground/60 mt-1 font-body">
-                            {formatTime(s.updated_at)}
-                          </p>
-                        </div>
-                        {/* 3-dot menu */}
-                        <div className="relative shrink-0">
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setMenuOpenId(menuOpenId === s.id ? null : s.id);
-                            }}
-                            className="w-6 h-6 flex items-center justify-center rounded-full opacity-0 group-hover:opacity-100 hover:bg-muted transition-all"
+        {/* Sessions List */}
+        <ScrollArea className="flex-1 px-2" style={{ minWidth: 270 }}>
+          <div className="space-y-1 py-1">
+            {chatSessions.map((s) => {
+              const isActive = s.id === sessionId;
+              const sInfo = subjectInfo[s.subject] || subjectInfo.math;
+              return (
+                <button
+                  key={s.id}
+                  onClick={() => {
+                    switchToSession(s.id);
+                    if (isMobile) setSidebarOpen(false);
+                  }}
+                  className={`w-full text-left px-3 py-2.5 rounded-xl transition-all group ${
+                    isActive
+                      ? "bg-primary/10 border border-primary/30"
+                      : "hover:bg-muted/60 border border-transparent"
+                  }`}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <span className="text-base mt-0.5 shrink-0">{getSubjectEmoji(s.subject)}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className={`text-xs font-medium truncate leading-tight ${
+                        isActive ? "text-primary" : "text-foreground"
+                      }`}>
+                        {sInfo[isBangla ? "nameBn" : "nameEn"]}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground line-clamp-2 leading-snug mt-0.5 font-body">
+                        {s.preview}
+                      </p>
+                      <p className="text-[10px] text-muted-foreground/60 mt-1 font-body">
+                        {formatTime(s.updated_at)}
+                      </p>
+                    </div>
+                    {/* 3-dot menu - always visible */}
+                    <div className="relative shrink-0">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setMenuOpenId(menuOpenId === s.id ? null : s.id);
+                        }}
+                        className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-muted transition-all"
+                      >
+                        <MoreVertical className="w-4 h-4 text-muted-foreground" />
+                      </button>
+                      <AnimatePresence>
+                        {menuOpenId === s.id && (
+                          <motion.div
+                            initial={{ opacity: 0, scale: 0.9 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.9 }}
+                            transition={{ duration: 0.12 }}
+                            className="absolute right-0 top-8 z-50 bg-popover border border-border rounded-lg shadow-lg py-1 min-w-[130px]"
                           >
-                            <MoreVertical className="w-3.5 h-3.5 text-muted-foreground" />
-                          </button>
-                          <AnimatePresence>
-                            {menuOpenId === s.id && (
-                              <motion.div
-                                initial={{ opacity: 0, scale: 0.9 }}
-                                animate={{ opacity: 1, scale: 1 }}
-                                exit={{ opacity: 0, scale: 0.9 }}
-                                transition={{ duration: 0.12 }}
-                                className="absolute right-0 top-7 z-50 bg-popover border border-border rounded-lg shadow-lg py-1 min-w-[120px]"
-                              >
-                                <button
-                                  onClick={async (e) => {
-                                    e.stopPropagation();
-                                    setMenuOpenId(null);
-                                    await supabase.from("chat_messages").delete().eq("session_id", s.id);
-                                    await supabase.from("chat_sessions").delete().eq("id", s.id);
-                                    if (sessionId === s.id) {
-                                      setSessionId(null);
-                                      setMessages([]);
-                                    }
-                                    loadAllSessions();
-                                  }}
-                                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-destructive hover:bg-destructive/10 transition-colors"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                  {isBangla ? "ডিলিট করো" : "Delete"}
-                                </button>
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-                {chatSessions.length === 0 && (
-                  <div className="text-center py-8 text-muted-foreground">
-                    <MessageSquare className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                    <p className="text-xs font-body">{isBangla ? "কোনো চ্যাট নেই" : "No chats yet"}</p>
+                            <button
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                setMenuOpenId(null);
+                                await supabase.from("chat_messages").delete().eq("session_id", s.id);
+                                await supabase.from("chat_sessions").delete().eq("id", s.id);
+                                if (sessionId === s.id) {
+                                  setSessionId(null);
+                                  setMessages([]);
+                                }
+                                loadAllSessions();
+                              }}
+                              className="w-full flex items-center gap-2 px-3 py-2 text-xs text-destructive hover:bg-destructive/10 transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              {isBangla ? "ডিলিট করো" : "Delete"}
+                            </button>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
                   </div>
-                )}
+                </button>
+              );
+            })}
+            {chatSessions.length === 0 && (
+              <div className="text-center py-8 text-muted-foreground">
+                <MessageSquare className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                <p className="text-xs font-body">{isBangla ? "কোনো চ্যাট নেই" : "No chats yet"}</p>
               </div>
-            </ScrollArea>
-          </motion.aside>
-        )}
-      </AnimatePresence>
+            )}
+          </div>
+        </ScrollArea>
+      </motion.aside>
 
       {/* Main Chat Area */}
       <div className="flex-1 flex flex-col min-w-0">
@@ -586,7 +588,8 @@ const Chat = () => {
         <div className="shrink-0">
           <div className="h-1.5 bg-gradient-to-r from-kid-red via-kid-yellow via-kid-green via-kid-blue to-kid-purple" />
           <div className="flex items-center gap-2 px-3 py-3 border-b border-border bg-card">
-            <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(true)} className="rounded-full shrink-0 w-9 h-9">
+            {/* Hamburger menu - always visible */}
+            <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(!sidebarOpen)} className="rounded-full shrink-0 w-9 h-9">
               <Menu className="w-5 h-5" />
             </Button>
             <Button variant="ghost" size="icon" onClick={() => navigate(`/home?version=${version}`)} className="rounded-full shrink-0 w-9 h-9">
@@ -609,7 +612,6 @@ const Chat = () => {
             </div>
           </div>
         </div>
-
         {/* Messages */}
         <ScrollArea className="flex-1 px-4 py-4">
           <div className="max-w-3xl mx-auto space-y-4">
