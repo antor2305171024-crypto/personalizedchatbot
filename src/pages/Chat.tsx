@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, Send, Loader2, Bot, User, Sparkles } from "lucide-react";
@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import ReactMarkdown from "react-markdown";
+import { supabase } from "@/integrations/supabase/client";
 
 type Msg = { role: "user" | "assistant"; content: string };
 
@@ -16,6 +17,16 @@ const subjectInfo: Record<string, { emoji: string; nameBn: string; nameEn: strin
 };
 
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat`;
+
+// Device ID for anonymous session tracking
+function getDeviceId(): string {
+  let id = localStorage.getItem("device_id");
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem("device_id", id);
+  }
+  return id;
+}
 
 async function streamChat({
   messages, subject, onDelta, onDone, onError,
@@ -76,8 +87,63 @@ const Chat = () => {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [isRestoringHistory, setIsRestoringHistory] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Load or create session on mount
+  useEffect(() => {
+    const deviceId = getDeviceId();
+
+    async function loadSession() {
+      // Find existing session for this device+subject+version
+      const { data: sessions } = await supabase
+        .from("chat_sessions")
+        .select("id")
+        .eq("device_id", deviceId)
+        .eq("subject", subject)
+        .eq("version", version)
+        .order("updated_at", { ascending: false })
+        .limit(1);
+
+      if (sessions && sessions.length > 0) {
+        const sid = sessions[0].id;
+        setSessionId(sid);
+
+        // Load messages
+        const { data: msgs } = await supabase
+          .from("chat_messages")
+          .select("role, content")
+          .eq("session_id", sid)
+          .order("created_at", { ascending: true });
+
+        if (msgs && msgs.length > 0) {
+          setMessages(msgs.map((m) => ({ role: m.role as "user" | "assistant", content: m.content })));
+        }
+      } else {
+        // Create new session
+        const { data } = await supabase
+          .from("chat_sessions")
+          .insert({ device_id: deviceId, subject, version })
+          .select("id")
+          .single();
+
+        if (data) setSessionId(data.id);
+      }
+      setIsRestoringHistory(false);
+    }
+
+    loadSession();
+  }, [subject, version]);
+
+  // Save message to DB
+  const saveMessage = useCallback(async (role: string, content: string) => {
+    if (!sessionId) return;
+    await supabase.from("chat_messages").insert({ session_id: sessionId, role, content });
+    // Update session timestamp
+    await supabase.from("chat_sessions").update({ updated_at: new Date().toISOString() }).eq("id", sessionId);
+  }, [sessionId]);
 
   useEffect(() => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -90,6 +156,9 @@ const Chat = () => {
     const userMsg: Msg = { role: "user", content: text };
     setMessages((prev) => [...prev, userMsg]);
     setIsLoading(true);
+
+    // Save user message
+    await saveMessage("user", text);
 
     let assistantSoFar = "";
     const upsert = (chunk: string) => {
@@ -108,9 +177,14 @@ const Chat = () => {
         messages: [...messages, userMsg],
         subject,
         onDelta: upsert,
-        onDone: () => setIsLoading(false),
+        onDone: () => {
+          setIsLoading(false);
+          // Save assistant message after streaming is done
+          if (assistantSoFar) saveMessage("assistant", assistantSoFar);
+        },
         onError: (e) => {
-          setMessages((prev) => [...prev, { role: "assistant", content: `❌ ${e}` }]);
+          const errMsg = `❌ ${e}`;
+          setMessages((prev) => [...prev, { role: "assistant", content: errMsg }]);
           setIsLoading(false);
         },
       });
@@ -167,6 +241,15 @@ const Chat = () => {
               <p className="text-foreground font-body text-sm leading-relaxed">{greeting}</p>
             </div>
           </motion.div>
+
+          {isRestoringHistory && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex justify-center py-4">
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span className="text-sm font-body">{isBangla ? "আগের চ্যাট লোড হচ্ছে..." : "Loading previous chat..."}</span>
+              </div>
+            </motion.div>
+          )}
 
           <AnimatePresence mode="popLayout">
             {messages.map((msg, i) => (
