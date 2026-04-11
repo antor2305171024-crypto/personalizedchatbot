@@ -12,7 +12,7 @@ const subjectSystemPrompts: Record<string, string> = {
 
 CRITICAL RULES (NEVER BREAK THESE):
 1. You will receive TEXTBOOK REFERENCE below. **First, ALWAYS try to answer from the textbook content.** Search every line of the reference carefully — the answer may be in Bangla OR English.
-2. If you find relevant content in the textbook reference, answer based on it. Quote from the book when possible. **Mention the page number, path/lesson number** so the student can find it in their book.
+2. If you find relevant content in the textbook reference, answer based on it. Quote from the book when possible. **IMPORTANT: The reference contains "বইয়ের পৃষ্ঠা" (book page) and "পিডিএফ পেজ" (PDF page). ALWAYS mention ONLY the "বইয়ের পৃষ্ঠা" (book page number), NEVER the PDF page number.** Also mention the পাঠ (path/lesson) number if visible in the content (e.g., "পাঠ ২৯"). Example: "তোমার বইয়ের পৃষ্ঠা ৯৯, পাঠ ২৯ এ এটা আছে! 📖"
 3. **If the topic is NOT found in the textbook reference**, DO NOT say "তোমার বইতে নেই" or "not in your book". Instead, **directly answer the question at Class 3 level** in a simple, fun, child-friendly way — as if you're a knowledgeable teacher. Just don't mention any specific page numbers. However, if you can detect a related path/lesson from the reference, you may say: "তোমার প্রশ্নটা [পাঠ/অধ্যায় নাম] এর সাথে সম্পর্কিত হতে পারে 📖"
 4. **NEVER answer above Class 3 level.** If a topic is too advanced (e.g., algebra, fractions beyond basics, advanced geometry), say: "এটা তোমার ক্লাসের চেয়ে কঠিন! তুমি বড় হলে এটা শিখবে! 🌟"
 5. **ALWAYS explain like you're talking to an 8-9 year old child.** Use:
@@ -31,7 +31,7 @@ CRITICAL RULES (NEVER BREAK THESE):
 
 CRITICAL RULES (NEVER BREAK THESE):
 1. You will receive TEXTBOOK REFERENCE below. **First, ALWAYS try to answer from the textbook content.**
-2. If you find relevant content in the textbook reference, answer based on it. **Mention page number, path/lesson** so the student can find it.
+2. If you find relevant content in the textbook reference, answer based on it. **IMPORTANT: The reference contains "বইয়ের পৃষ্ঠা" (book page) and "পিডিএফ পেজ" (PDF page). ALWAYS mention ONLY the "বইয়ের পৃষ্ঠা" (book page number), NEVER the PDF page number.** Also mention the path/lesson number if visible (e.g., "Lesson 5"). Example: "You can find this on page 99, Lesson 29 of your book! 📖"
 3. **If the topic is NOT found in the textbook reference**, DO NOT say "not in your book". Instead, **directly answer at Class 3 level** — simple, fun, child-friendly. Don't mention page numbers. If you detect a related lesson, you may mention it.
 4. **NEVER answer above Class 3 level.**
 5. **ALWAYS explain like you're talking to an 8-9 year old child.** Use simple words, fun examples, emojis 🎉, and lots of encouragement!
@@ -43,7 +43,7 @@ CRITICAL RULES (NEVER BREAK THESE):
 
 CRITICAL RULES (NEVER BREAK THESE):
 1. You will receive TEXTBOOK REFERENCE below. **First, ALWAYS try to answer from the textbook content.**
-2. If you find relevant content in the textbook reference, answer based on it. **পৃষ্ঠা নম্বর, পাঠ/অধ্যায়** উল্লেখ করো যেন ছাত্র বইতে খুঁজে পায়।
+2. যদি textbook reference-এ উত্তর পাওয়া যায়, সেটা থেকে উত্তর দাও। **গুরুত্বপূর্ণ: reference-এ "বইয়ের পৃষ্ঠা" এবং "পিডিএফ পেজ" দুটোই থাকে। সবসময় শুধু "বইয়ের পৃষ্ঠা" নম্বরটা বলবে, PDF পেজ নম্বর কখনো বলবে না।** এছাড়া পাঠ নম্বরও উল্লেখ করবে (যেমন "পাঠ ২৯")। উদাহরণ: "তোমার বইয়ের পৃষ্ঠা ৯৯, পাঠ ২৯ এ এটা আছে! 📖"
 3. **যদি বইতে না পাওয়া যায়**, "তোমার বইতে নেই" বলো না। বরং **সরাসরি ক্লাস ৩ এর মানে সহজভাবে উত্তর দাও** — মজার, শিশুবান্ধব। পৃষ্ঠা নম্বর উল্লেখ কোরো না। তবে সম্পর্কিত পাঠ detect করলে বলতে পারো।
 4. **NEVER answer above Class 3 level.**
 5. **ALWAYS explain like you're talking to an 8-9 year old child.** Simple words, fun examples, emojis 🎉, encouragement!
@@ -474,7 +474,7 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
   if (scoredChunks.length === 0) {
     const generalContext = allChunks
       .slice(0, 3)
-      .map((chunk) => `পৃষ্ঠা ${chunk.page_number ?? "?"}\n${chunk.content}`)
+      .map((chunk) => chunk.content)
       .join("\n\n");
     return { context: generalContext, found: false };
   }
@@ -483,7 +483,7 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
   const bestChunk = topChunks[0];
   const found = bestChunk.exactMatches > 0 || bestChunk.score >= 24 || (bestChunk.fuzzyMatches >= 2 && bestChunk.score >= 18);
   const context = topChunks
-    .map((chunk) => `পৃষ্ঠা ${chunk.page_number ?? "?"}\n${chunk.content}`)
+    .map((chunk) => chunk.content)
     .join("\n\n");
 
   return { context, found };
@@ -576,7 +576,7 @@ serve(async (req) => {
                   
                   if (context) {
                     if (found) {
-                      systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: Relevant textbook content was FOUND above. Answer from this reference. **Mention the page number and path/lesson** so the student can find it in their book. Quote from the book and explain like a fun teacher! 🎉`;
+                    systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: Relevant textbook content was FOUND above. Answer from this reference. **Use ONLY "বইয়ের পৃষ্ঠা" (book page number), NEVER "পিডিএফ পেজ" (PDF page). Also mention the পাঠ (lesson) number.** Quote from the book and explain like a fun teacher! 🎉`;
                     } else {
                       systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: The topic was NOT confidently found in the textbook. DO NOT say "তোমার বইতে নেই" or "not in your book". Instead, directly answer the question at Class 3 level — simple, fun, child-friendly — WITHOUT mentioning any page numbers. If you can detect a related path/lesson from the reference above, you may say "তোমার প্রশ্নটা [পাঠ/অধ্যায়] এর সাথে সম্পর্কিত হতে পারে 📖"`;
                     }
@@ -595,7 +595,7 @@ serve(async (req) => {
             const { context, found } = await getBookContext(subject, textQuery);
             if (context) {
               if (found) {
-                systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: Relevant textbook content was FOUND above. Answer from this reference. **Mention the page number and path/lesson** so the student can find it in their book. Quote from the book and explain like a fun teacher! 🎉`;
+                systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: Relevant textbook content was FOUND above. Answer from this reference. **Use ONLY "বইয়ের পৃষ্ঠা" (book page number), NEVER "পিডিএফ পেজ" (PDF page). Also mention the পাঠ (lesson) number.** Quote from the book and explain like a fun teacher! 🎉`;
               } else {
                 systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: The topic was NOT confidently found in the textbook. DO NOT say "তোমার বইতে নেই" or "not in your book". Instead, directly answer the question at Class 3 level — simple, fun, child-friendly — WITHOUT mentioning any page numbers. If you can detect a related path/lesson from the reference above, you may say "তোমার প্রশ্নটা [পাঠ/অধ্যায়] এর সাথে সম্পর্কিত হতে পারে 📖"`;
               }
