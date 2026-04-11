@@ -49,9 +49,9 @@ const chapters: Record<string, { id: string; name: string }[]> = {
 };
 
 const subjectInfo: Record<string, { emoji: string; nameBn: string; nameEn: string; color: string }> = {
-  math: { emoji: "🔢", nameBn: "গণিত", nameEn: "Mathematics", color: "from-kid-orange to-kid-yellow" },
-  english: { emoji: "🔤", nameBn: "ইংরেজি", nameEn: "English", color: "from-kid-blue to-kid-cyan" },
-  bangla: { emoji: "📖", nameBn: "বাংলা", nameEn: "Bangla", color: "from-kid-green to-kid-cyan" },
+  math: { emoji: "🔢", nameBn: "গণিত", nameEn: "Mathematics", color: "from-amber-200 via-orange-200 to-yellow-200" },
+  english: { emoji: "🔤", nameBn: "ইংরেজি", nameEn: "English", color: "from-sky-200 via-blue-200 to-cyan-200" },
+  bangla: { emoji: "📖", nameBn: "বাংলা", nameEn: "Bangla", color: "from-emerald-200 via-teal-200 to-green-200" },
 };
 
 const Quiz = () => {
@@ -152,7 +152,7 @@ const Quiz = () => {
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => setSelectedSubject(id)}
-                className={`rounded-2xl p-6 bg-gradient-to-r ${info.color} text-primary-foreground shadow-lg text-left flex items-center gap-4`}
+                className={`rounded-2xl p-6 bg-gradient-to-r ${info.color} text-foreground shadow-md text-left flex items-center gap-4`}
               >
                 <span className="text-4xl">{info.emoji}</span>
                 <span className="text-xl font-bold font-display">{isBangla ? info.nameBn : info.nameEn}</span>
