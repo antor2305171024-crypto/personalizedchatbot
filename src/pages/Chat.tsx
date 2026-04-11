@@ -164,7 +164,7 @@ const Chat = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isMobile = typeof window !== "undefined" && window.innerWidth < 1024;
 
-  // Load all sessions for sidebar
+  // Load all sessions for sidebar (skip empty ones)
   const loadAllSessions = useCallback(async () => {
     const deviceId = getDeviceId();
     const { data: sessions } = await supabase
@@ -179,7 +179,7 @@ const Chat = () => {
       return;
     }
 
-    // Load first message preview for each session
+    // Load first message preview for each session, skip empty ones
     const sessionsWithPreview: ChatSession[] = [];
     for (const s of sessions) {
       const { data: msgs } = await supabase
@@ -190,10 +190,13 @@ const Chat = () => {
         .order("created_at", { ascending: true })
         .limit(1);
 
-      sessionsWithPreview.push({
-        ...s,
-        preview: msgs?.[0]?.content || (s.version === "bangla" ? "নতুন চ্যাট" : "New Chat"),
-      });
+      // Only show sessions that have at least one message
+      if (msgs && msgs.length > 0) {
+        sessionsWithPreview.push({
+          ...s,
+          preview: msgs[0].content,
+        });
+      }
     }
     setChatSessions(sessionsWithPreview);
   }, [subject]);
@@ -201,7 +204,27 @@ const Chat = () => {
   useEffect(() => {
     const deviceId = getDeviceId();
     async function loadSession() {
-      // Always start a new chat session — previous chats stay in history
+      // Delete any previous empty sessions (no messages) before creating new one
+      const { data: existingSessions } = await supabase
+        .from("chat_sessions")
+        .select("id")
+        .eq("device_id", deviceId)
+        .eq("subject", subject)
+        .eq("version", version);
+
+      if (existingSessions) {
+        for (const s of existingSessions) {
+          const { count } = await supabase
+            .from("chat_messages")
+            .select("id", { count: "exact", head: true })
+            .eq("session_id", s.id);
+          if (count === 0) {
+            await supabase.from("chat_sessions").delete().eq("id", s.id);
+          }
+        }
+      }
+
+      // Create a fresh new session
       const { data } = await supabase
         .from("chat_sessions")
         .insert({ device_id: deviceId, subject, version })
