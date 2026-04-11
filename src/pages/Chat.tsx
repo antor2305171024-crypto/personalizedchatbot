@@ -201,35 +201,13 @@ const Chat = () => {
   useEffect(() => {
     const deviceId = getDeviceId();
     async function loadSession() {
-      const { data: sessions } = await supabase
+      // Always start a new chat session — previous chats stay in history
+      const { data } = await supabase
         .from("chat_sessions")
+        .insert({ device_id: deviceId, subject, version })
         .select("id")
-        .eq("device_id", deviceId)
-        .eq("subject", subject)
-        .eq("version", version)
-        .order("updated_at", { ascending: false })
-        .limit(1);
-
-      if (sessions && sessions.length > 0) {
-        const sid = sessions[0].id;
-        setSessionId(sid);
-        const { data: msgs } = await supabase
-          .from("chat_messages")
-          .select("role, content")
-          .eq("session_id", sid)
-          .order("created_at", { ascending: true });
-
-        if (msgs && msgs.length > 0) {
-          setMessages(msgs.map((m) => ({ role: m.role as "user" | "assistant", content: m.content })));
-        }
-      } else {
-        const { data } = await supabase
-          .from("chat_sessions")
-          .insert({ device_id: deviceId, subject, version })
-          .select("id")
-          .single();
-        if (data) setSessionId(data.id);
-      }
+        .single();
+      if (data) setSessionId(data.id);
       setIsRestoringHistory(false);
     }
     loadSession();
