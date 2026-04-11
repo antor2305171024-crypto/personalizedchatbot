@@ -75,6 +75,7 @@ function getBookId(subject: string): string {
   const bookIds: Record<string, string> = {
     bangla: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
     english: "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+    math: "c3d4e5f6-a7b8-9012-cdef-234567890123",
   };
   return bookIds[subject] || "";
 }
