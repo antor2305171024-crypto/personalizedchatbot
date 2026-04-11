@@ -63,17 +63,24 @@ serve(async (req) => {
     const isBangla = version === "bangla";
     const lang = isBangla ? "বাংলায়" : "in English";
 
-    const prompt = `You are a Class 3 quiz generator for Bangladesh students. Generate exactly 5 MCQ questions from this textbook content about "${chapterName}".
+    const prompt = `You are a strict Class 3 exam paper setter for Bangladesh (NCTB curriculum). Generate exactly 5 MCQ questions DIRECTLY from the textbook content provided below about "${chapterName}".
 
 TEXTBOOK CONTENT:
 ${relevantContent.slice(0, 8000)}
 
-RULES:
+CRITICAL RULES:
 1. Generate exactly 5 multiple choice questions ${lang}
-2. Each question must have 4 options (ক/খ/গ/ঘ for Bangla, A/B/C/D for English)
-3. Questions should be age-appropriate for 8-9 year old children
-4. Include the correct answer for each question
-5. Make questions fun and engaging! Use emojis 🎉
+2. Each question MUST come directly from the textbook content above — ask about specific facts, definitions, examples, exercises, fill-in-the-blanks, and key concepts mentioned in the text
+3. Questions should be like REAL EXAM questions — the kind that appear in school exams, half-yearly tests, and annual exams
+4. Types of questions to include (mix these):
+   - সঠিক উত্তর বাছাই করো (Choose the correct answer) — factual recall from the text
+   - শূন্যস্থান পূরণ করো (Fill in the blank) — from sentences in the text
+   - কোনটি সঠিক? (Which is correct?) — testing understanding of concepts
+   - অনুশীলনী থেকে (From exercises) — if exercises exist in the content, use them!
+5. Each question must have 4 options (ক/খ/গ/ঘ for Bangla, A/B/C/D for English)
+6. Make wrong options PLAUSIBLE — not obviously silly. They should be tricky enough to test real understanding
+7. DO NOT ask generic/obvious questions like "কোন শ্রেণিতে পড়ে?" — ask CONTENT-SPECIFIC questions
+8. Include the বইয়ের পৃষ্ঠা (book page) reference in explanation if available in the content
 
 RESPOND IN THIS EXACT JSON FORMAT (no other text):
 {
@@ -82,7 +89,7 @@ RESPOND IN THIS EXACT JSON FORMAT (no other text):
       "question": "প্রশ্ন / Question text here?",
       "options": ["option1", "option2", "option3", "option4"],
       "correctIndex": 0,
-      "explanation": "Short explanation why this is correct"
+      "explanation": "Short explanation with page/lesson reference"
     }
   ]
 }`;
