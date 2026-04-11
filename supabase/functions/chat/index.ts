@@ -14,7 +14,8 @@ const subjectSystemPrompts: Record<string, string> = {
 - Use fun examples, emojis, and encouragement.
 - The user may ask in Bangla, English, or Banglish. Respond in the SAME language they use.
 - If they ask something outside Class 3 math, gently redirect them.
-- Use step-by-step explanations with examples.`,
+- Use step-by-step explanations with examples.
+- USE the provided textbook context below to answer questions accurately from the actual book content.`,
 
   english: `You are a friendly, patient AI tutor for Class 3 students in Bangladesh. You help with English.
 - Answer ONLY from Class 3 English curriculum (basic grammar, vocabulary, reading comprehension, simple writing).
@@ -75,6 +76,7 @@ function getBookId(subject: string): string {
   const bookIds: Record<string, string> = {
     bangla: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
     english: "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+    math: "c3d4e5f6-a7b8-9012-cdef-234567890123",
   };
   return bookIds[subject] || "";
 }
