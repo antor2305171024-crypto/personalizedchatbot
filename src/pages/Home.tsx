@@ -70,7 +70,7 @@ const Home = () => {
               ) : (
                 <div className="text-6xl mb-4">{subject.emoji}</div>
               )}
-              <h2 className="text-2xl font-extrabold font-display">{subject.name}</h2>
+              <h2 className="text-xl font-extrabold font-display text-foreground">{subject.name}</h2>
             </motion.button>
           ))}
         </div>
