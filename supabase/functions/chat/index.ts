@@ -77,6 +77,7 @@ function getBookId(subject: string): string {
     english: "b2c3d4e5-f6a7-8901-bcde-f12345678901",
     math: "c3d4e5f6-a7b8-9012-cdef-234567890123",
     "math-english": "d4e5f6a7-b8c9-0123-def0-345678901234",
+    "math-bangla": "e5f6a7b8-c9d0-1234-ef01-456789012345",
   };
   return bookIds[subject] || "";
 }
