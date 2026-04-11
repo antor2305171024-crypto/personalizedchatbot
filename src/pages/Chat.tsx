@@ -303,6 +303,8 @@ const Chat = () => {
         return;
       }
     }
+  };
+
   const switchToSession = async (sid: string) => {
     setIsRestoringHistory(true);
     setMessages([]);
