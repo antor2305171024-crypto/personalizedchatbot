@@ -81,12 +81,13 @@ const SEARCH_STOP_WORDS = new Set([
   "এই", "ঐ", "ওই", "তা", "তো", "না", "নাকি", "যে", "যেটা", "যেটি", "এটা", "এটি", "ওটা",
   "আর", "এবং", "ও", "বা", "তবে", "তাহলে", "please", "plz", "the", "a", "an", "of", "to",
   "for", "and", "is", "are", "am", "i", "you", "me", "my", "your", "it", "in", "on",
-  "page", "nmber", "number",
+  "page", "nmber", "number", "ki", "kivabe", "kobe", "kno", "keno", "kothay",
 ]);
 
 const GENERIC_QUERY_WORDS = new Set([
   "শব্দ", "শব্দটি", "শব্দটির", "অর্থ", "মানে", "উত্তর", "answer", "question", "প্রশ্ন", "topic",
   "lesson", "পাঠ", "poem", "story", "golpo", "kobita", "word", "meaning", "mean", "mane", "ortho",
+  "shobdo", "shobder", "sobdo", "sobder", "worder", "meaninger",
 ]);
 
 const MEANING_MARKERS = new Set(["অর্থ", "মানে", "meaning", "mean", "mane", "ortho"]);
@@ -96,6 +97,17 @@ const BANGLA_SUFFIXES = [
   "খানা", "ের", "র", "তে", "কে", "য়ে", "য়", "টি", "টা", "রা",
 ];
 
+const BANGLA_VOWEL_SIGNS = new Set(["া", "ি", "ী", "ু", "ূ", "ৃ", "ে", "ৈ", "ো", "ৌ"]);
+
+const BANGLA_TO_ROMAN_MAP: Record<string, string> = {
+  "অ": "o", "আ": "a", "া": "a", "ই": "i", "ি": "i", "ঈ": "i", "ী": "i", "উ": "u", "ু": "u", "ঊ": "u", "ূ": "u",
+  "ঋ": "ri", "ৃ": "ri", "এ": "e", "ে": "e", "ঐ": "oi", "ৈ": "oi", "ও": "o", "ো": "o", "ঔ": "ou", "ৌ": "ou",
+  "ক": "k", "খ": "kh", "গ": "g", "ঘ": "gh", "ঙ": "ng", "চ": "ch", "ছ": "chh", "জ": "j", "ঝ": "jh", "ঞ": "n",
+  "ট": "t", "ঠ": "th", "ড": "d", "ঢ": "dh", "ণ": "n", "ত": "t", "থ": "th", "দ": "d", "ধ": "dh", "ন": "n",
+  "প": "p", "ফ": "ph", "ব": "b", "ভ": "bh", "ম": "m", "য": "j", "য়": "y", "য়": "y", "র": "r", "ল": "l",
+  "শ": "sh", "ষ": "sh", "স": "s", "হ": "h", "ড়": "r", "ঢ়": "rh", "ং": "ng", "ঃ": "h", "ঁ": "n", "ৎ": "t",
+};
+
 function normalizeText(text: string): string {
   return text
     .normalize("NFKC")
@@ -104,6 +116,47 @@ function normalizeText(text: string): string {
     .replace(/[।,\.\?\!\'\"“”‘’\-\—\–:;\/\\\(\)\[\]{}|]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function containsLatinLetters(value: string): boolean {
+  return /[a-z]/.test(value);
+}
+
+function romanizeForSearch(text: string): string {
+  const normalized = normalizeText(text);
+  const chars = [...normalized];
+  let result = "";
+
+  for (let index = 0; index < chars.length; index++) {
+    const char = chars[index];
+    const next = chars[index + 1];
+
+    if (char === " ") {
+      result += " ";
+      continue;
+    }
+
+    if (char === "্") {
+      continue;
+    }
+
+    const mapped = BANGLA_TO_ROMAN_MAP[char];
+    if (mapped) {
+      result += mapped;
+
+      const isConsonant = !BANGLA_VOWEL_SIGNS.has(char) && !["অ", "আ", "ই", "ঈ", "উ", "ঊ", "ঋ", "এ", "ঐ", "ও", "ঔ", "ং", "ঃ", "ঁ"].includes(char);
+      if (isConsonant && next !== "্" && !BANGLA_VOWEL_SIGNS.has(next ?? "")) {
+        result += "o";
+      }
+      continue;
+    }
+
+    if (/[a-z0-9]/.test(char)) {
+      result += char;
+    }
+  }
+
+  return result.replace(/\s+/g, " ").trim();
 }
 
 function stripCommonSuffixes(word: string): string {
@@ -239,6 +292,8 @@ function getBestWordSimilarity(term: string, words: string[]): number {
 function scoreChunkContent(content: string, searchTerms: SearchTerm[]): ChunkScore {
   const normalizedContent = normalizeText(content);
   const chunkWords = tokenizeForSearch(normalizedContent);
+  const romanizedChunkWords = [...new Set(chunkWords.map(romanizeForSearch).filter((word) => word.length > 1))];
+  const romanizedContent = romanizeForSearch(normalizedContent);
   let score = 0;
   let exactMatches = 0;
   let fuzzyMatches = 0;
@@ -255,6 +310,29 @@ function scoreChunkContent(content: string, searchTerms: SearchTerm[]): ChunkSco
       score += (8 + stemmedTerm.length) * term.weight;
       exactMatches += 1;
       continue;
+    }
+
+    if (containsLatinLetters(term.value)) {
+      const romanizedTerm = romanizeForSearch(stemmedTerm);
+      if (romanizedTerm && romanizedContent.includes(romanizedTerm)) {
+        score += (9 + romanizedTerm.length) * term.weight;
+        exactMatches += 1;
+        continue;
+      }
+
+      if (!stemmedTerm.includes(" ")) {
+        const romanSimilarity = getBestWordSimilarity(romanizedTerm, romanizedChunkWords);
+        if (romanSimilarity >= 0.9) {
+          score += Math.round((7 + romanizedTerm.length) * term.weight * romanSimilarity);
+          fuzzyMatches += 1;
+          continue;
+        }
+        if (romanSimilarity >= 0.8) {
+          score += Math.round(5 * term.weight * romanSimilarity);
+          fuzzyMatches += 1;
+          continue;
+        }
+      }
     }
 
     if (stemmedTerm.includes(" ")) continue;
