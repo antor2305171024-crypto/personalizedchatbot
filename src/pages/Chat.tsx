@@ -156,12 +156,13 @@ const Chat = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [isRestoringHistory, setIsRestoringHistory] = useState(true);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true); // default open on desktop
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
   const [chatSessions, setChatSessions] = useState<ChatSession[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const isMobile = typeof window !== "undefined" && window.innerWidth < 1024;
 
   // Load all sessions for sidebar
   const loadAllSessions = useCallback(async () => {
