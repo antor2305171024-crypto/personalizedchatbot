@@ -283,6 +283,28 @@ const Chat = () => {
     }
   };
 
+  const handlePaste = async (e: React.ClipboardEvent) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith("image/")) {
+        e.preventDefault();
+        const file = item.getAsFile();
+        if (!file) return;
+        setIsProcessingFile(true);
+        try {
+          const base64 = await fileToBase64(file);
+          setAttachedFile({ name: file.name || "screenshot.png", type: "image", preview: base64, base64 });
+        } catch (err) {
+          console.error("Paste error:", err);
+        } finally {
+          setIsProcessingFile(false);
+        }
+        return;
+      }
+    }
+  };
+
   const switchToSession = async (sid: string) => {
     setIsRestoringHistory(true);
     setMessages([]);
@@ -741,6 +763,7 @@ const Chat = () => {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
+                onPaste={handlePaste}
                 placeholder={isBangla ? "তোমার প্রশ্ন লেখো... ✏️" : "Type your question... ✏️"}
                 className="min-h-[44px] max-h-[120px] resize-none rounded-xl pr-4 font-body text-sm bg-background border-border focus-visible:ring-primary"
                 rows={1}
