@@ -152,7 +152,7 @@ const Quiz = () => {
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => setSelectedSubject(id)}
-                className={`rounded-2xl p-6 bg-gradient-to-r ${info.color} text-primary-foreground shadow-lg text-left flex items-center gap-4`}
+                className={`rounded-2xl p-6 bg-gradient-to-r ${info.color} text-foreground shadow-md text-left flex items-center gap-4`}
               >
                 <span className="text-4xl">{info.emoji}</span>
                 <span className="text-xl font-bold font-display">{isBangla ? info.nameBn : info.nameEn}</span>
