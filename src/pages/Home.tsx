@@ -63,14 +63,14 @@ const Home = () => {
               whileHover={{ scale: 1.05, y: -8 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => navigate(`/chat?version=${version}&subject=${subject.id}`)}
-              className={`rounded-2xl p-8 bg-gradient-to-br ${subject.color} text-primary-foreground shadow-xl hover:shadow-2xl transition-shadow cursor-pointer flex flex-col items-center`}
+              className="rounded-2xl p-6 bg-card border border-border shadow-xl hover:shadow-2xl transition-shadow cursor-pointer flex flex-col items-center"
             >
               {subject.cover ? (
                 <img src={subject.cover} alt={subject.name} className="w-48 h-64 object-cover rounded-lg shadow-md mb-3" />
               ) : (
                 <div className="text-6xl mb-4">{subject.emoji}</div>
               )}
-              <h2 className="text-2xl font-extrabold font-display">{subject.name}</h2>
+              <h2 className="text-xl font-extrabold font-display text-foreground">{subject.name}</h2>
             </motion.button>
           ))}
         </div>
