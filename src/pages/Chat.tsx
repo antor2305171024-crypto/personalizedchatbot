@@ -310,7 +310,6 @@ const Chat = () => {
     setIsRestoringHistory(true);
     setMessages([]);
     setSessionId(sid);
-    setSidebarOpen(false);
 
     // Find session info to update URL
     const session = chatSessions.find(s => s.id === sid);
