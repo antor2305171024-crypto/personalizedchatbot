@@ -358,7 +358,7 @@ const Index = () => {
                       ref={inputRef}
                       value={input}
                       onChange={(e) => setInput(e.target.value)}
-                      placeholder="তোমার প্রশ্ন লেখো... ✍️"
+                      placeholder="... ✍️"
                       className="flex-1 rounded-full border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 bg-gray-50 text-gray-800 placeholder:text-gray-400"
                       disabled={isLoading}
                     />
