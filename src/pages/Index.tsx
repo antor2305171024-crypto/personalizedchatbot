@@ -202,12 +202,82 @@ const Index = () => {
           </motion.p>
         </motion.div>
 
-        {/* Inline Chat Box */}
+        {/* Version Selection */}
+        <motion.p
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.7 }}
+          className="text-lg md:text-xl font-bold text-white mb-4 drop-shadow"
+          style={{ textShadow: "1px 2px 4px rgba(0,0,0,0.2)" }}
+        >
+          তোমার ভার্সন বেছে নাও! 🎯
+        </motion.p>
+
+        {/* Version Cards */}
+        <div className="flex flex-col sm:flex-row gap-4 w-full max-w-lg mb-6">
+          {/* Bangla */}
+          <motion.button
+            initial={{ opacity: 0, x: -60, rotate: -5 }}
+            animate={{ opacity: 1, x: 0, rotate: 0 }}
+            transition={{ delay: 0.8, type: "spring", stiffness: 150 }}
+            whileHover={{ scale: 1.05, y: -5 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => handleVersionSelect("bangla")}
+            className="flex-1 group relative rounded-2xl p-5 md:p-6 shadow-2xl cursor-pointer border-3 border-white/20 hover:border-white/40 transition-all overflow-hidden"
+            style={{ background: "linear-gradient(135deg, #11998e, #38ef7d)" }}
+          >
+            <motion.div
+              className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/15 to-transparent"
+              animate={{ x: ["-100%", "200%"] }}
+              transition={{ duration: 3, repeat: Infinity, repeatDelay: 2 }}
+            />
+            <Sparkles className="absolute top-3 right-3 w-5 h-5 text-white opacity-60 group-hover:opacity-100 transition-opacity" />
+            <motion.div
+              className="text-4xl md:text-5xl mb-2"
+              animate={{ y: [0, -5, 0] }}
+              transition={{ duration: 2, repeat: Infinity }}
+            >
+              🇧🇩
+            </motion.div>
+            <h2 className="text-xl md:text-2xl font-extrabold text-white mb-1 drop-shadow">বাংলা ভার্সন</h2>
+            <p className="text-sm text-white/90">বাংলা মাধ্যমের বই 📖</p>
+          </motion.button>
+
+          {/* English */}
+          <motion.button
+            initial={{ opacity: 0, x: 60, rotate: 5 }}
+            animate={{ opacity: 1, x: 0, rotate: 0 }}
+            transition={{ delay: 0.9, type: "spring", stiffness: 150 }}
+            whileHover={{ scale: 1.05, y: -5 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => handleVersionSelect("english")}
+            className="flex-1 group relative rounded-2xl p-5 md:p-6 shadow-2xl cursor-pointer border-3 border-white/20 hover:border-white/40 transition-all overflow-hidden"
+            style={{ background: "linear-gradient(135deg, #4facfe, #00f2fe)" }}
+          >
+            <motion.div
+              className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/15 to-transparent"
+              animate={{ x: ["-100%", "200%"] }}
+              transition={{ duration: 3, delay: 1, repeat: Infinity, repeatDelay: 2 }}
+            />
+            <Sparkles className="absolute top-3 right-3 w-5 h-5 text-white opacity-60 group-hover:opacity-100 transition-opacity" />
+            <motion.div
+              className="text-4xl md:text-5xl mb-2"
+              animate={{ y: [0, -5, 0] }}
+              transition={{ duration: 2, delay: 0.3, repeat: Infinity }}
+            >
+              🌍
+            </motion.div>
+            <h2 className="text-xl md:text-2xl font-extrabold text-white mb-1 drop-shadow">English Version</h2>
+            <p className="text-sm text-white/90">English Medium Books 📚</p>
+          </motion.button>
+        </div>
+
+        {/* Inline Chat Box - moved to bottom */}
         <motion.div
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5, type: "spring", damping: 20 }}
-          className="w-full max-w-lg mb-6"
+          transition={{ delay: 1.0, type: "spring", damping: 20 }}
+          className="w-full max-w-lg mb-4"
         >
           <AnimatePresence mode="wait">
             {!chatExpanded ? (
@@ -377,76 +447,6 @@ const Index = () => {
             )}
           </AnimatePresence>
         </motion.div>
-
-        {/* Version Selection */}
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.7 }}
-          className="text-lg md:text-xl font-bold text-white mb-4 drop-shadow"
-          style={{ textShadow: "1px 2px 4px rgba(0,0,0,0.2)" }}
-        >
-          তোমার ভার্সন বেছে নাও! 🎯
-        </motion.p>
-
-        {/* Version Cards */}
-        <div className="flex flex-col sm:flex-row gap-4 w-full max-w-lg mb-6">
-          {/* Bangla */}
-          <motion.button
-            initial={{ opacity: 0, x: -60, rotate: -5 }}
-            animate={{ opacity: 1, x: 0, rotate: 0 }}
-            transition={{ delay: 0.8, type: "spring", stiffness: 150 }}
-            whileHover={{ scale: 1.05, y: -5 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={() => handleVersionSelect("bangla")}
-            className="flex-1 group relative rounded-2xl p-5 md:p-6 shadow-2xl cursor-pointer border-3 border-white/20 hover:border-white/40 transition-all overflow-hidden"
-            style={{ background: "linear-gradient(135deg, #11998e, #38ef7d)" }}
-          >
-            <motion.div
-              className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/15 to-transparent"
-              animate={{ x: ["-100%", "200%"] }}
-              transition={{ duration: 3, repeat: Infinity, repeatDelay: 2 }}
-            />
-            <Sparkles className="absolute top-3 right-3 w-5 h-5 text-white opacity-60 group-hover:opacity-100 transition-opacity" />
-            <motion.div
-              className="text-4xl md:text-5xl mb-2"
-              animate={{ y: [0, -5, 0] }}
-              transition={{ duration: 2, repeat: Infinity }}
-            >
-              🇧🇩
-            </motion.div>
-            <h2 className="text-xl md:text-2xl font-extrabold text-white mb-1 drop-shadow">বাংলা ভার্সন</h2>
-            <p className="text-sm text-white/90">বাংলা মাধ্যমের বই 📖</p>
-          </motion.button>
-
-          {/* English */}
-          <motion.button
-            initial={{ opacity: 0, x: 60, rotate: 5 }}
-            animate={{ opacity: 1, x: 0, rotate: 0 }}
-            transition={{ delay: 0.9, type: "spring", stiffness: 150 }}
-            whileHover={{ scale: 1.05, y: -5 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={() => handleVersionSelect("english")}
-            className="flex-1 group relative rounded-2xl p-5 md:p-6 shadow-2xl cursor-pointer border-3 border-white/20 hover:border-white/40 transition-all overflow-hidden"
-            style={{ background: "linear-gradient(135deg, #4facfe, #00f2fe)" }}
-          >
-            <motion.div
-              className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/15 to-transparent"
-              animate={{ x: ["-100%", "200%"] }}
-              transition={{ duration: 3, delay: 1, repeat: Infinity, repeatDelay: 2 }}
-            />
-            <Sparkles className="absolute top-3 right-3 w-5 h-5 text-white opacity-60 group-hover:opacity-100 transition-opacity" />
-            <motion.div
-              className="text-4xl md:text-5xl mb-2"
-              animate={{ y: [0, -5, 0] }}
-              transition={{ duration: 2, delay: 0.3, repeat: Infinity }}
-            >
-              🌍
-            </motion.div>
-            <h2 className="text-xl md:text-2xl font-extrabold text-white mb-1 drop-shadow">English Version</h2>
-            <p className="text-sm text-white/90">English Medium Books 📚</p>
-          </motion.button>
-        </div>
 
         {/* Footer */}
         <motion.p
