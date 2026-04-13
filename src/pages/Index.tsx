@@ -140,7 +140,7 @@ const Index = () => {
   ];
 
   return (
-    <div className="min-h-screen relative overflow-hidden" style={{ background: "linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%)" }}>
+    <div className="min-h-screen relative overflow-hidden flex flex-col" style={{ background: "linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%)" }}>
       {/* Decorative circles */}
       <div className="absolute top-[-100px] left-[-100px] w-[300px] h-[300px] rounded-full opacity-20" style={{ background: "radial-gradient(circle, #ffd700, transparent)" }} />
       <div className="absolute bottom-[-80px] right-[-80px] w-[250px] h-[250px] rounded-full opacity-20" style={{ background: "radial-gradient(circle, #00d2ff, transparent)" }} />
@@ -155,7 +155,8 @@ const Index = () => {
       {/* Rainbow top bar */}
       <div className="absolute top-0 left-0 right-0 h-1.5" style={{ background: "linear-gradient(to right, #ff6b6b, #ffd93d, #6bcb77, #4d96ff, #9b59b6)" }} />
 
-      <div className="flex flex-col items-center min-h-screen px-4 py-6 relative z-10">
+      {/* Main content */}
+      <div className="flex-1 flex flex-col items-center px-4 py-6 relative z-10">
         {/* Hero section - compact */}
         <motion.div
           initial={{ scale: 0, y: 50 }}
@@ -174,9 +175,9 @@ const Index = () => {
           />
         </motion.div>
 
-        {/* Title - compact */}
+        {/* Title */}
         <motion.div
-          initial={{ opacity: 0, y: 30 }}
+          initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
           className="text-center mb-4"
@@ -272,7 +273,7 @@ const Index = () => {
           </motion.button>
         </div>
 
-        {/* Inline Chat Box - moved to bottom */}
+        {/* Inline Chat Box */}
         <motion.div
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
@@ -447,17 +448,17 @@ const Index = () => {
             )}
           </AnimatePresence>
         </motion.div>
-
-        {/* Footer */}
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1.2 }}
-          className="text-sm text-white/70"
-        >
-          ✨ Powered by AI • Made with ❤️ for Students
-        </motion.p>
       </div>
+
+      {/* Footer - fixed at bottom */}
+      <motion.p
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 1.2 }}
+        className="text-sm text-white/70 text-center py-3 relative z-10"
+      >
+        ✨ Powered by AI • Made with ❤️ for Students
+      </motion.p>
     </div>
   );
 };
