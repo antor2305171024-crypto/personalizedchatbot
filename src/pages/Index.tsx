@@ -222,7 +222,6 @@ const Index = () => {
                 </div>
               </motion.div>
             ) : (
-              {/* Expanded: full chat */}
               <motion.div
                 key="expanded"
                 initial={{ opacity: 0, scale: 0.95, y: 10 }}
