@@ -48,10 +48,22 @@ const Index = () => {
   const [isLoading, setIsLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const chatBoxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+  useEffect(() => {
+    if (!chatExpanded) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (chatBoxRef.current && !chatBoxRef.current.contains(e.target as Node)) {
+        setChatExpanded(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [chatExpanded]);
 
   const handleVersionSelect = (version: "bangla" | "english") => {
     navigate(`/home?version=${version}`);
