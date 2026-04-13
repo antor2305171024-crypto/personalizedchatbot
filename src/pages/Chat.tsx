@@ -635,7 +635,9 @@ const Chat = () => {
             )}
 
             <AnimatePresence mode="popLayout">
-              {messages.map((msg, i) => (
+              {messages.map((msg, i) => {
+                const textContent = typeof msg.content === "string" ? msg.content : getTextContent(msg.content);
+                return (
                 <motion.div
                   key={i}
                   initial={{ opacity: 0, y: 15 }}
@@ -647,29 +649,44 @@ const Chat = () => {
                       <Bot className="w-5 h-5 text-primary-foreground" />
                     </div>
                   )}
-                  <div
-                    className={`rounded-2xl px-4 py-3 max-w-[85%] shadow-sm text-sm leading-relaxed ${
-                      msg.role === "user"
-                        ? "bg-primary text-primary-foreground rounded-tr-sm"
-                        : "bg-card border border-border rounded-tl-sm"
-                    }`}
-                  >
-                    {msg.role === "assistant" ? (
-                      <div className="prose prose-sm max-w-none text-foreground font-body [&_p]:mb-2 [&_ul]:mb-2 [&_ol]:mb-2 [&_li]:mb-1">
-                        <ReactMarkdown>{typeof msg.content === "string" ? msg.content : getTextContent(msg.content)}</ReactMarkdown>
-                      </div>
-                    ) : (
-                      <div>
-                        {hasImage(msg.content) && (
-                          <img
-                            src={getImageUrl(msg.content)!}
-                            alt="uploaded"
-                            className="rounded-lg mb-2 max-h-48 w-auto object-contain"
-                          />
-                        )}
-                        <p className="font-body">{getTextContent(msg.content)}</p>
-                      </div>
-                    )}
+                  <div className="group relative">
+                    <div
+                      className={`rounded-2xl px-4 py-3 max-w-[85%] shadow-sm text-sm leading-relaxed ${
+                        msg.role === "user"
+                          ? "bg-primary text-primary-foreground rounded-tr-sm"
+                          : "bg-card border border-border rounded-tl-sm"
+                      }`}
+                    >
+                      {msg.role === "assistant" ? (
+                        <div className="prose prose-sm max-w-none text-foreground font-body [&_p]:mb-2 [&_ul]:mb-2 [&_ol]:mb-2 [&_li]:mb-1">
+                          <ReactMarkdown>{textContent}</ReactMarkdown>
+                        </div>
+                      ) : (
+                        <div>
+                          {hasImage(msg.content) && (
+                            <img
+                              src={getImageUrl(msg.content)!}
+                              alt="uploaded"
+                              className="rounded-lg mb-2 max-h-48 w-auto object-contain"
+                            />
+                          )}
+                          <p className="font-body">{textContent}</p>
+                        </div>
+                      )}
+                    </div>
+                    {/* Action buttons */}
+                    <div className={`flex gap-1 mt-1 opacity-0 group-hover:opacity-100 transition-opacity ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+                      <CopyButton text={textContent} />
+                      {msg.role === "user" && (
+                        <button
+                          onClick={() => { setInput(textContent); }}
+                          className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                          title="Edit"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                   {msg.role === "user" && (
                     <div className="w-9 h-9 rounded-full bg-gradient-to-br from-kid-purple to-kid-pink flex items-center justify-center shrink-0 mt-1">
@@ -677,7 +694,8 @@ const Chat = () => {
                     </div>
                   )}
                 </motion.div>
-              ))}
+                );
+              })}
             </AnimatePresence>
 
             {isLoading && messages[messages.length - 1]?.role !== "assistant" && (
