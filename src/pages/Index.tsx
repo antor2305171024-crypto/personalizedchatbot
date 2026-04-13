@@ -235,6 +235,7 @@ const Index = () => {
               </motion.div>
             ) : (
               <motion.div
+                ref={chatBoxRef}
                 key="expanded"
                 initial={{ opacity: 0, scale: 0.95, y: 10 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
