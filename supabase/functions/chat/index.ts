@@ -598,9 +598,9 @@ serve(async (req) => {
                   
                   if (context) {
                     if (found) {
-                    systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: Relevant textbook content was FOUND above. Answer from this reference. **Use ONLY "বইয়ের পৃষ্ঠা" (book page number), NEVER "পিডিএফ পেজ" (PDF page). Also mention the পাঠ (lesson) number.** Quote from the book and explain like a fun teacher! 🎉`;
+                    systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে পাওয়া গেছে ✅) ---\n${context}\n--- END REFERENCE ---\n\n🚨 STRICTLY MANDATORY: The answer IS in the textbook above. You MUST base your answer on EXACTLY what the textbook says. Do NOT use your own knowledge or give a different definition. Read the textbook reference carefully, find the relevant definition/explanation, and restate it in simple child-friendly language. Mention "বইয়ের পৃষ্ঠা" (book page, NOT PDF page) and পাঠ (lesson) number. Example: "তোমার বইয়ের পৃষ্ঠা ৫, পাঠ ২ তে লেখা আছে..." then explain simply. If the book says "ভাগ মানে বারবার বিয়োগ করা" then YOU MUST say that — do NOT replace it with your own definition like "সমান ভাগে ভাগ করা".`;
                     } else {
-                      systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: The topic was NOT confidently found in the textbook. DO NOT say "তোমার বইতে নেই" or "not in your book". Instead, directly answer the question at Class 3 level — simple, fun, child-friendly — WITHOUT mentioning any page numbers. If you can detect a related path/lesson from the reference above, you may say "তোমার প্রশ্নটা [পাঠ/অধ্যায়] এর সাথে সম্পর্কিত হতে পারে 📖"`;
+                      systemPrompt += `\n\n--- TEXTBOOK REFERENCE (সম্পর্কিত তথ্য) ---\n${context}\n--- END REFERENCE ---\n\nThe exact topic was NOT confidently found in the textbook. DO NOT say "তোমার বইতে নেই". Just answer directly at Class 3 level — simple, fun, child-friendly — WITHOUT page numbers. If you detect a related পাঠ/lesson, you may say "তোমার প্রশ্নটা [পাঠ/অধ্যায়] এর সাথে সম্পর্কিত হতে পারে 📖"`;
                     }
                   }
                   // Skip the normal search below since we already handled it
@@ -617,9 +617,9 @@ serve(async (req) => {
             const { context, found } = await getBookContext(subject, textQuery);
             if (context) {
               if (found) {
-                systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: Relevant textbook content was FOUND above. Answer from this reference. **Use ONLY "বইয়ের পৃষ্ঠা" (book page number), NEVER "পিডিএফ পেজ" (PDF page). Also mention the পাঠ (lesson) number.** Quote from the book and explain like a fun teacher! 🎉`;
+                systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে পাওয়া গেছে ✅) ---\n${context}\n--- END REFERENCE ---\n\n🚨 STRICTLY MANDATORY: The answer IS in the textbook above. You MUST base your answer on EXACTLY what the textbook says. Do NOT use your own knowledge or give a different definition. Read the textbook reference carefully, find the relevant definition/explanation, and restate it in simple child-friendly language. Mention "বইয়ের পৃষ্ঠা" (book page, NOT PDF page) and পাঠ (lesson) number. Example: "তোমার বইয়ের পৃষ্ঠা ৫, পাঠ ২ তে লেখা আছে..." then explain simply. If the book says "ভাগ মানে বারবার বিয়োগ করা" then YOU MUST say that — do NOT replace it with your own definition like "সমান ভাগে ভাগ করা".`;
               } else {
-                systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে) ---\n${context}\n--- END REFERENCE ---\n\nIMPORTANT: The topic was NOT confidently found in the textbook. DO NOT say "তোমার বইতে নেই" or "not in your book". Instead, directly answer the question at Class 3 level — simple, fun, child-friendly — WITHOUT mentioning any page numbers. If you can detect a related path/lesson from the reference above, you may say "তোমার প্রশ্নটা [পাঠ/অধ্যায়] এর সাথে সম্পর্কিত হতে পারে 📖"`;
+                systemPrompt += `\n\n--- TEXTBOOK REFERENCE (সম্পর্কিত তথ্য) ---\n${context}\n--- END REFERENCE ---\n\nThe exact topic was NOT confidently found in the textbook. DO NOT say "তোমার বইতে নেই". Just answer directly at Class 3 level — simple, fun, child-friendly — WITHOUT page numbers. If you detect a related পাঠ/lesson, you may say "তোমার প্রশ্নটা [পাঠ/অধ্যায়] এর সাথে সম্পর্কিত হতে পারে 📖"`;
               }
             }
           }
