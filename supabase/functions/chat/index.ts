@@ -487,6 +487,7 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
   if (allChunks.length === 0) return { context: "", found: false };
 
   const searchTerms = generateSearchTerms(userQuery);
+  const isDefQuery = isDefinitionQuery(userQuery);
   const chunksByBook = new Map<string, BookChunk[]>();
   const scoredChunkMap = new Map<string, BookChunk & ChunkScore>();
 
@@ -516,7 +517,7 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
 
     for (let index = 0; index < bookChunks.length; index++) {
       const chunk = bookChunks[index];
-      const chunkScore = scoreChunkContent(chunk.content, searchTerms);
+      const chunkScore = scoreChunkContent(chunk.content, searchTerms, isDefQuery);
       if (chunkScore.score <= 0) continue;
 
       addScoredChunk(chunk, chunkScore.score, chunkScore.exactMatches, chunkScore.fuzzyMatches);
