@@ -212,7 +212,57 @@ const Quiz = () => {
     );
   }
 
-  // Loading
+  // Difficulty selection
+  if (!selectedDifficulty) {
+    const difficulties = [
+      { id: "easy", emoji: "🌱", nameBn: "সহজ", nameEn: "Easy", color: "from-green-200 via-emerald-200 to-teal-200", descBn: "সরাসরি বই থেকে সহজ প্রশ্ন", descEn: "Simple questions directly from the book" },
+      { id: "medium", emoji: "⚡", nameBn: "মাঝারি", nameEn: "Medium", color: "from-amber-200 via-yellow-200 to-orange-200", descBn: "মাঝারি কঠিন, বুঝে উত্তর দিতে হবে", descEn: "Moderate difficulty, needs understanding" },
+      { id: "hard", emoji: "🔥", nameBn: "কঠিন", nameEn: "Hard", color: "from-red-200 via-rose-200 to-pink-200", descBn: "চ্যালেঞ্জিং! গভীর চিন্তা লাগবে", descEn: "Challenging! Deep thinking required" },
+    ];
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="h-2 bg-gradient-to-r from-kid-red via-kid-yellow via-kid-green via-kid-blue to-kid-purple" />
+        <div className="max-w-2xl mx-auto px-4 py-8">
+          <div className="flex items-center gap-3 mb-8">
+            <Button variant="ghost" size="icon" onClick={() => setSelectedChapter(null)} className="rounded-full">
+              <ArrowLeft className="w-5 h-5" />
+            </Button>
+            <div>
+              <h1 className="text-2xl font-bold font-display text-foreground">
+                {isBangla ? "🎯 লেভেল বেছে নাও" : "🎯 Choose Difficulty"}
+              </h1>
+              <p className="text-sm text-muted-foreground">{selectedChapter}</p>
+            </div>
+          </div>
+          <div className="grid gap-4">
+            {difficulties.map((d, i) => (
+              <motion.button
+                key={d.id}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.1 }}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={() => {
+                  setSelectedDifficulty(d.id);
+                  loadQuiz(selectedSubject!, selectedChapter!, d.id);
+                }}
+                className={`rounded-2xl p-6 bg-gradient-to-r ${d.color} text-foreground shadow-md text-left flex items-center gap-4`}
+              >
+                <span className="text-4xl">{d.emoji}</span>
+                <div>
+                  <span className="text-xl font-bold font-display block">{isBangla ? d.nameBn : d.nameEn}</span>
+                  <span className="text-sm opacity-70">{isBangla ? d.descBn : d.descEn}</span>
+                </div>
+              </motion.button>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
