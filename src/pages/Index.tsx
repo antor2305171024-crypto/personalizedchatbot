@@ -42,6 +42,7 @@ const TypingDots = () => (
 
 const Index = () => {
   const navigate = useNavigate();
+  const [chatExpanded, setChatExpanded] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
