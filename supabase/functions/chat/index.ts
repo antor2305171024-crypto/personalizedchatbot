@@ -367,11 +367,6 @@ const DEFINITION_QUERY_MARKERS = new Set([
   "কাকে", "বলে", "বলা", "হচ্ছে", "বোঝায়", "কোনটি", "কোনটা",
 ]);
 
-// Markers in content that indicate a definition/explanation
-const DEFINITION_CONTENT_MARKERS = [
-  "হচ্ছে", "মানে", "বলে", "বোঝায়", "অর্থ", "means", "is called", "defined as",
-  "বলা হয়", "কে বলে", "বারবার", "প্রক্রিয়া", "সম্পর্ক",
-];
 
 function isDefinitionQuery(query: string): boolean {
   const normalized = normalizeText(query);
