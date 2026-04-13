@@ -199,7 +199,6 @@ const Index = () => {
         >
           <AnimatePresence mode="wait">
             {!chatExpanded ? (
-              {/* Collapsed: just the input bar */}
               <motion.div
                 key="collapsed"
                 initial={{ opacity: 0 }}
