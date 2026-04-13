@@ -224,7 +224,7 @@ const Index = () => {
               >
                 <div className="flex items-center gap-2 px-4 py-2">
                   <Bot className="w-5 h-5 text-purple-500 shrink-0" />
-                  <span className="text-gray-400 text-sm flex-1">... ✍️</span>
+                  <span className="text-gray-400 text-sm flex-1">আমাকে যে কোন কিছু জিজ্ঞাসা করতে পারো .. ✍️</span>
                   <div
                     className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 text-white"
                     style={{ background: "linear-gradient(135deg, #667eea, #764ba2)" }}
@@ -358,7 +358,7 @@ const Index = () => {
                       ref={inputRef}
                       value={input}
                       onChange={(e) => setInput(e.target.value)}
-                      placeholder="... ✍️"
+                      placeholder="আমাকে যে কোন কিছু জিজ্ঞাসা করতে পারো .. ✍️"
                       className="flex-1 rounded-full border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 bg-gray-50 text-gray-800 placeholder:text-gray-400"
                       disabled={isLoading}
                     />
