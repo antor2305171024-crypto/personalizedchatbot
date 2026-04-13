@@ -542,6 +542,12 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
     return { context: generalContext, found: false };
   }
 
+  // Log top 5 scores for debugging
+  console.log("Top chunk scores:", scoredChunks.slice(0, 5).map(c => ({
+    page: c.page_number, idx: c.chunk_index, score: c.score, exact: c.exactMatches, fuzzy: c.fuzzyMatches,
+    preview: c.content.substring(0, 80)
+  })));
+
   const topChunks = scoredChunks.slice(0, 12);
   const bestChunk = topChunks[0];
   const found = bestChunk.exactMatches > 0 || bestChunk.score >= 24 || (bestChunk.fuzzyMatches >= 2 && bestChunk.score >= 18);
