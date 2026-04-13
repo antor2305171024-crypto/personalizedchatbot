@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
-import { BookOpen, Sparkles, Send, Loader2, Bot, X, GraduationCap } from "lucide-react";
+import { BookOpen, Sparkles, Send, Loader2, Bot, X, GraduationCap, Paperclip, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ReactMarkdown from "react-markdown";
 import kidsSchool from "@/assets/kids-school.png";
@@ -46,8 +46,10 @@ const Index = () => {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const chatBoxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -418,13 +420,38 @@ const Index = () => {
 
                 {/* Chat Input */}
                 <div className="p-3 border-t border-gray-200 bg-white shrink-0">
+                  {selectedFile && (
+                    <div className="flex items-center gap-2 mb-2 px-2 py-1.5 bg-purple-50 rounded-lg text-xs text-purple-700">
+                      <FileText className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate flex-1">{selectedFile.name}</span>
+                      <button onClick={() => setSelectedFile(null)} className="hover:text-red-500">
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
                       sendMessage();
                     }}
-                    className="flex gap-2"
+                    className="flex gap-2 items-center"
                   >
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      className="hidden"
+                      accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg"
+                      onChange={(e) => {
+                        if (e.target.files?.[0]) setSelectedFile(e.target.files[0]);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="shrink-0 w-9 h-9 rounded-full flex items-center justify-center hover:bg-gray-100 text-gray-500 hover:text-purple-600 transition-colors"
+                    >
+                      <Paperclip className="w-4 h-4" />
+                    </button>
                     <input
                       ref={inputRef}
                       value={input}
