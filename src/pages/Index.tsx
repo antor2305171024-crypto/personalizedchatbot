@@ -280,7 +280,7 @@ const Index = () => {
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 1.0, type: "spring", damping: 20 }}
-          className="w-full max-w-lg mb-4"
+          className={`w-full mb-4 ${chatExpanded ? "max-w-lg" : "max-w-sm"}`}
         >
           <AnimatePresence mode="wait">
             {!chatExpanded ? (
