@@ -441,21 +441,35 @@ function scoreChunkContent(content: string, searchTerms: SearchTerm[], definitio
   }
 
   // DEFINITION BONUS: If user asks "X অর্থ কি" / "X মানে কি", boost chunks that contain
-  // definition patterns like "X হচ্ছে ...", "X মানে ...", "X বলে ..."
+  // definition patterns like "X হচ্ছে ...", "X মানে ..." near the actual search terms
   if (definitionQuery && score > 0) {
+    // Get the subject terms (non-generic, non-stop words from the query)
+    const subjectTerms = searchTerms
+      .filter(t => !DEFINITION_QUERY_MARKERS.has(t.value) && !GENERIC_QUERY_WORDS.has(t.value) && !SEARCH_STOP_WORDS.has(t.value))
+      .map(t => t.value);
+    
+    const defConnectors = ["হচ্ছে", "মানে", "বলে", "বোঝায়", "বলা হয়", "কে বলে"];
     let defBonus = 0;
-    for (const marker of DEFINITION_CONTENT_MARKERS) {
-      if (normalizedContent.includes(marker)) {
-        defBonus += 15;
+    
+    for (const term of subjectTerms) {
+      for (const connector of defConnectors) {
+        // Check if "{term} {connector}" or "{term}er {connector}" pattern exists
+        if (normalizedContent.includes(`${term} ${connector}`) || 
+            normalizedContent.includes(`${term}ের ${connector}`) ||
+            normalizedContent.includes(`${term}র ${connector}`)) {
+          defBonus += 50;
+        }
       }
     }
+    
+    // Also boost if content has "বারবার" (repeated) pattern - common in definitions
+    if (defBonus > 0 && normalizedContent.includes("বারবার")) {
+      defBonus += 80;
+    }
+    
     if (defBonus > 0) {
       score += defBonus;
-      // Extra bonus if the chunk has BOTH the subject term AND definition markers together
-      // This strongly prefers "গুণ হচ্ছে বারবার যোগ, ভাগ হচ্ছে বারবার বিয়োগ" over just practice problems
-      if (defBonus >= 30) {
-        score = Math.round(score * 1.5);
-      }
+      score = Math.round(score * 2); // Double the score for definition chunks
     }
   }
 
