@@ -24,7 +24,7 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { subject, chapterName, version } = await req.json();
+    const { subject, chapterName, version, difficulty = "medium" } = await req.json();
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
@@ -63,7 +63,24 @@ serve(async (req) => {
     const isBangla = version === "bangla";
     const lang = isBangla ? "বাংলায়" : "in English";
 
+    const difficultyInstructions: Record<string, string> = {
+      easy: isBangla
+        ? "সহজ লেভেল: খুব সহজ প্রশ্ন করো যেগুলো সরাসরি বই থেকে পাওয়া যায়। শুধু মনে রাখার প্রশ্ন (recall), সরাসরি তথ্য, ছোট সংখ্যার হিসাব (১ অঙ্কের বা ২ অঙ্কের)। কোনো জটিল চিন্তা লাগবে না।"
+        : "EASY level: Ask very simple questions directly from the text. Only recall-based, straightforward facts, small number calculations (1-2 digits). No complex thinking required.",
+      medium: isBangla
+        ? "মাঝারি লেভেল: মাঝারি কঠিন প্রশ্ন করো। কিছু প্রশ্ন সরাসরি বই থেকে, কিছু বুঝে উত্তর দিতে হবে। গাণিতিক সমস্যায় ২-৩ অঙ্কের সংখ্যা ব্যবহার করো। Word problem দাও।"
+        : "MEDIUM level: Mix of direct recall and understanding-based questions. Use 2-3 digit numbers for math. Include word problems.",
+      hard: isBangla
+        ? "কঠিন লেভেল: চ্যালেঞ্জিং প্রশ্ন করো যেগুলোর উত্তর দিতে গভীর চিন্তা ও বিশ্লেষণ লাগবে। গাণিতিক সমস্যায় বড় সংখ্যা ব্যবহার করো, মাল্টি-স্টেপ word problem দাও। বিভ্রান্তিকর অপশন রাখো।"
+        : "HARD level: Challenging questions requiring deeper thinking and analysis. Use larger numbers for math, multi-step word problems. Make options very tricky and confusing.",
+    };
+
+    const difficultyText = difficultyInstructions[difficulty] || difficultyInstructions["medium"];
+
     const prompt = `You are a strict Class 3 exam paper setter for Bangladesh (NCTB curriculum). Generate exactly 5 MCQ questions about "${chapterName}" for Class 3 students.
+
+DIFFICULTY LEVEL: ${difficulty.toUpperCase()}
+${difficultyText}
 
 TEXTBOOK CONTENT:
 ${relevantContent.slice(0, 8000)}
