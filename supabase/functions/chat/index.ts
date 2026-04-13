@@ -488,6 +488,7 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
 
   const searchTerms = generateSearchTerms(userQuery);
   const isDefQuery = isDefinitionQuery(userQuery);
+  console.log("Definition query:", isDefQuery, "Query:", userQuery);
   const chunksByBook = new Map<string, BookChunk[]>();
   const scoredChunkMap = new Map<string, BookChunk & ChunkScore>();
 
