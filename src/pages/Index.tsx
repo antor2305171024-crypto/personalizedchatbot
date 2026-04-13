@@ -457,7 +457,7 @@ const Index = () => {
         transition={{ delay: 1.2 }}
         className="text-sm text-white/70 text-center py-3 relative z-10"
       >
-        ✨ Powered by AI • Made with ❤️ for Students
+        ✨ Powered by AI • Made with Team InferX ❤️ For Elementary Students
       </motion.p>
     </div>
   );
