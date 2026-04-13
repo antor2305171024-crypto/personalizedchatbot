@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
-import { BookOpen, Star, Sparkles, Send, Loader2, Bot, X, MessageCircle, GraduationCap } from "lucide-react";
+import { BookOpen, Sparkles, Send, Loader2, Bot, GraduationCap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ReactMarkdown from "react-markdown";
 import kidsSchool from "@/assets/kids-school.png";
@@ -42,7 +42,6 @@ const TypingDots = () => (
 
 const Index = () => {
   const navigate = useNavigate();
-  const [chatOpen, setChatOpen] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -52,12 +51,6 @@ const Index = () => {
   useEffect(() => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
-
-  useEffect(() => {
-    if (chatOpen && inputRef.current) {
-      inputRef.current.focus();
-    }
-  }, [chatOpen]);
 
   const handleVersionSelect = (version: "bangla" | "english") => {
     navigate(`/home?version=${version}`);
@@ -144,43 +137,41 @@ const Index = () => {
       <FloatingBubble emoji="📚" className="top-[10%] left-[8%]" delay={0} duration={3.5} />
       <FloatingBubble emoji="✏️" className="top-[20%] right-[10%]" delay={0.3} duration={4} />
       <FloatingBubble emoji="🎒" className="bottom-[25%] left-[5%]" delay={0.6} duration={3.8} />
-      <FloatingBubble emoji="🌟" className="bottom-[15%] right-[8%]" delay={0.9} duration={4.2} />
       <FloatingBubble emoji="🎓" className="top-[50%] left-[3%] hidden md:block" delay={1.2} duration={3.6} />
-      <FloatingBubble emoji="📝" className="top-[40%] right-[5%] hidden md:block" delay={0.5} duration={4.5} />
 
       {/* Rainbow top bar */}
       <div className="absolute top-0 left-0 right-0 h-1.5" style={{ background: "linear-gradient(to right, #ff6b6b, #ffd93d, #6bcb77, #4d96ff, #9b59b6)" }} />
 
-      <div className="flex flex-col items-center justify-center min-h-screen px-4 py-8 relative z-10">
-        {/* Hero cartoon */}
+      <div className="flex flex-col items-center min-h-screen px-4 py-6 relative z-10">
+        {/* Hero section - compact */}
         <motion.div
           initial={{ scale: 0, y: 50 }}
           animate={{ scale: 1, y: 0 }}
           transition={{ type: "spring", stiffness: 200, damping: 15 }}
-          className="mb-6"
+          className="mb-3"
         >
           <motion.img
             src={kidsSchool}
             alt="স্কুলে যাচ্ছে বাচ্চারা"
-            className="w-40 h-40 md:w-56 md:h-56 object-contain drop-shadow-2xl"
+            className="w-28 h-28 md:w-40 md:h-40 object-contain drop-shadow-2xl"
             width={512}
             height={512}
-            animate={{ y: [0, -10, 0] }}
+            animate={{ y: [0, -8, 0] }}
             transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
           />
         </motion.div>
 
-        {/* Title */}
+        {/* Title - compact */}
         <motion.div
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
-          className="text-center mb-8"
+          className="text-center mb-4"
         >
-          <h1 className="text-4xl md:text-6xl font-extrabold text-white mb-3 drop-shadow-lg" style={{ textShadow: "2px 4px 8px rgba(0,0,0,0.3)" }}>
+          <h1 className="text-3xl md:text-5xl font-extrabold text-white mb-1 drop-shadow-lg" style={{ textShadow: "2px 4px 8px rgba(0,0,0,0.3)" }}>
             পড়াশোনার বন্ধু
             <motion.span
-              className="inline-block ml-3 origin-bottom-right"
+              className="inline-block ml-2 origin-bottom-right"
               animate={{ rotate: [0, 14, -8, 14, -4, 10, 0] }}
               transition={{ duration: 2.5, repeat: Infinity, repeatDelay: 1 }}
             >
@@ -188,7 +179,7 @@ const Index = () => {
             </motion.span>
           </h1>
           <motion.p
-            className="text-lg md:text-2xl text-white/90 font-semibold"
+            className="text-base md:text-xl text-white/90 font-semibold"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.6 }}
@@ -196,46 +187,161 @@ const Index = () => {
           >
             ক্লাস ৩ • AI শিক্ষক • তোমার সেরা বন্ধু! ✨
           </motion.p>
-          <motion.div
-            className="flex items-center justify-center gap-1 mt-3"
-            initial={{ opacity: 0, scale: 0 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.8, type: "spring" }}
-          >
-            {[...Array(5)].map((_, i) => (
-              <motion.div
-                key={i}
-                animate={{ scale: [1, 1.3, 1] }}
-                transition={{ duration: 1, delay: i * 0.15, repeat: Infinity, repeatDelay: 3 }}
-              >
-                <Star className="w-6 h-6 fill-yellow-300 text-yellow-300 drop-shadow" />
-              </motion.div>
-            ))}
-          </motion.div>
         </motion.div>
 
-        {/* Version Selection Label */}
+        {/* Inline Chat Box */}
+        <motion.div
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.5, type: "spring", damping: 20 }}
+          className="w-full max-w-lg bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden border-2 border-purple-200 mb-6"
+          style={{ height: "min(50vh, 380px)" }}
+        >
+          {/* Chat Header */}
+          <div className="p-3 flex items-center gap-3 shrink-0" style={{ background: "linear-gradient(135deg, #667eea, #764ba2)" }}>
+            <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center">
+              <Bot className="w-5 h-5 text-white" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <h3 className="text-white font-bold text-sm">পড়াশোনার বন্ধু 🤖</h3>
+              <p className="text-white/80 text-xs">আমাকে যেকোনো কিছু জিজ্ঞেস করো!</p>
+            </div>
+          </div>
+
+          {/* Chat Messages */}
+          <div className="flex-1 overflow-y-auto p-3 space-y-3 min-h-0 bg-gray-50">
+            <motion.div
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              className="flex gap-2"
+            >
+              <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5" style={{ background: "linear-gradient(135deg, #667eea, #764ba2)" }}>
+                <Bot className="w-3.5 h-3.5 text-white" />
+              </div>
+              <div className="bg-white rounded-2xl rounded-tl-sm px-3 py-2 max-w-[80%] shadow-sm">
+                <p className="text-gray-800 text-sm leading-relaxed">
+                  হ্যালো! 👋😊 আমাকে যেকোনো প্রশ্ন করো — গণিত, ইংরেজি, বাংলা! 🎓✨
+                </p>
+              </div>
+            </motion.div>
+
+            {messages.length === 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.3 }}
+                className="flex flex-wrap gap-2"
+              >
+                {quickQuestions.map((q, i) => (
+                  <button
+                    key={i}
+                    onClick={() => {
+                      setInput(q);
+                      setTimeout(() => sendMessage(), 100);
+                    }}
+                    className="text-xs bg-purple-50 text-purple-700 border border-purple-200 rounded-full px-3 py-1.5 hover:bg-purple-100 transition-colors"
+                  >
+                    {q}
+                  </button>
+                ))}
+              </motion.div>
+            )}
+
+            {messages.map((m, i) => (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className={`flex gap-2 ${m.role === "user" ? "justify-end" : ""}`}
+              >
+                {m.role === "assistant" && (
+                  <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5" style={{ background: "linear-gradient(135deg, #667eea, #764ba2)" }}>
+                    <Bot className="w-3.5 h-3.5 text-white" />
+                  </div>
+                )}
+                <div
+                  className={`rounded-2xl px-3 py-2 max-w-[80%] text-sm leading-relaxed shadow-sm ${
+                    m.role === "user"
+                      ? "rounded-tr-sm text-white"
+                      : "rounded-tl-sm bg-white text-gray-800"
+                  }`}
+                  style={m.role === "user" ? { background: "linear-gradient(135deg, #667eea, #764ba2)" } : undefined}
+                >
+                  {m.role === "assistant" ? (
+                    <ReactMarkdown
+                      components={{
+                        p: ({ children }) => <p className="mb-1 last:mb-0">{children}</p>,
+                        strong: ({ children }) => <strong className="font-bold text-purple-700">{children}</strong>,
+                        ul: ({ children }) => <ul className="list-disc pl-4 mb-1">{children}</ul>,
+                        ol: ({ children }) => <ol className="list-decimal pl-4 mb-1">{children}</ol>,
+                        li: ({ children }) => <li className="mb-0.5">{children}</li>,
+                      }}
+                    >
+                      {m.content}
+                    </ReactMarkdown>
+                  ) : (
+                    m.content
+                  )}
+                </div>
+              </motion.div>
+            ))}
+
+            {isLoading && messages[messages.length - 1]?.role === "user" && <TypingDots />}
+            <div ref={scrollRef} />
+          </div>
+
+          {/* Chat Input */}
+          <div className="p-3 border-t border-gray-200 bg-white shrink-0">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                sendMessage();
+              }}
+              className="flex gap-2"
+            >
+              <input
+                ref={inputRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="তোমার প্রশ্ন লেখো... ✍️"
+                className="flex-1 rounded-full border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 bg-gray-50 text-gray-800 placeholder:text-gray-400"
+                disabled={isLoading}
+              />
+              <Button
+                type="submit"
+                size="icon"
+                disabled={isLoading || !input.trim()}
+                className="rounded-full w-9 h-9 shrink-0 text-white"
+                style={{ background: "linear-gradient(135deg, #667eea, #764ba2)" }}
+              >
+                {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              </Button>
+            </form>
+          </div>
+        </motion.div>
+
+        {/* Version Selection */}
         <motion.p
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ delay: 0.5 }}
-          className="text-xl md:text-2xl font-bold text-white mb-6 drop-shadow"
+          transition={{ delay: 0.7 }}
+          className="text-lg md:text-xl font-bold text-white mb-4 drop-shadow"
           style={{ textShadow: "1px 2px 4px rgba(0,0,0,0.2)" }}
         >
           তোমার ভার্সন বেছে নাও! 🎯
         </motion.p>
 
         {/* Version Cards */}
-        <div className="flex flex-col sm:flex-row gap-6 w-full max-w-lg mb-8">
+        <div className="flex flex-col sm:flex-row gap-4 w-full max-w-lg mb-6">
           {/* Bangla */}
           <motion.button
             initial={{ opacity: 0, x: -60, rotate: -5 }}
             animate={{ opacity: 1, x: 0, rotate: 0 }}
-            transition={{ delay: 0.6, type: "spring", stiffness: 150 }}
-            whileHover={{ scale: 1.08, y: -8 }}
-            whileTap={{ scale: 0.92 }}
+            transition={{ delay: 0.8, type: "spring", stiffness: 150 }}
+            whileHover={{ scale: 1.05, y: -5 }}
+            whileTap={{ scale: 0.95 }}
             onClick={() => handleVersionSelect("bangla")}
-            className="flex-1 group relative rounded-3xl p-6 md:p-8 shadow-2xl cursor-pointer border-4 border-white/20 hover:border-white/40 transition-all overflow-hidden"
+            className="flex-1 group relative rounded-2xl p-5 md:p-6 shadow-2xl cursor-pointer border-3 border-white/20 hover:border-white/40 transition-all overflow-hidden"
             style={{ background: "linear-gradient(135deg, #11998e, #38ef7d)" }}
           >
             <motion.div
@@ -243,27 +349,27 @@ const Index = () => {
               animate={{ x: ["-100%", "200%"] }}
               transition={{ duration: 3, repeat: Infinity, repeatDelay: 2 }}
             />
-            <Sparkles className="absolute top-3 right-3 w-6 h-6 text-white opacity-60 group-hover:opacity-100 transition-opacity" />
+            <Sparkles className="absolute top-3 right-3 w-5 h-5 text-white opacity-60 group-hover:opacity-100 transition-opacity" />
             <motion.div
-              className="text-5xl md:text-6xl mb-3"
+              className="text-4xl md:text-5xl mb-2"
               animate={{ y: [0, -5, 0] }}
               transition={{ duration: 2, repeat: Infinity }}
             >
               🇧🇩
             </motion.div>
-            <h2 className="text-2xl md:text-3xl font-extrabold text-white mb-1 drop-shadow">বাংলা ভার্সন</h2>
-            <p className="text-sm md:text-base text-white/90">বাংলা মাধ্যমের বই 📖</p>
+            <h2 className="text-xl md:text-2xl font-extrabold text-white mb-1 drop-shadow">বাংলা ভার্সন</h2>
+            <p className="text-sm text-white/90">বাংলা মাধ্যমের বই 📖</p>
           </motion.button>
 
           {/* English */}
           <motion.button
             initial={{ opacity: 0, x: 60, rotate: 5 }}
             animate={{ opacity: 1, x: 0, rotate: 0 }}
-            transition={{ delay: 0.7, type: "spring", stiffness: 150 }}
-            whileHover={{ scale: 1.08, y: -8 }}
-            whileTap={{ scale: 0.92 }}
+            transition={{ delay: 0.9, type: "spring", stiffness: 150 }}
+            whileHover={{ scale: 1.05, y: -5 }}
+            whileTap={{ scale: 0.95 }}
             onClick={() => handleVersionSelect("english")}
-            className="flex-1 group relative rounded-3xl p-6 md:p-8 shadow-2xl cursor-pointer border-4 border-white/20 hover:border-white/40 transition-all overflow-hidden"
+            className="flex-1 group relative rounded-2xl p-5 md:p-6 shadow-2xl cursor-pointer border-3 border-white/20 hover:border-white/40 transition-all overflow-hidden"
             style={{ background: "linear-gradient(135deg, #4facfe, #00f2fe)" }}
           >
             <motion.div
@@ -271,16 +377,16 @@ const Index = () => {
               animate={{ x: ["-100%", "200%"] }}
               transition={{ duration: 3, delay: 1, repeat: Infinity, repeatDelay: 2 }}
             />
-            <Sparkles className="absolute top-3 right-3 w-6 h-6 text-white opacity-60 group-hover:opacity-100 transition-opacity" />
+            <Sparkles className="absolute top-3 right-3 w-5 h-5 text-white opacity-60 group-hover:opacity-100 transition-opacity" />
             <motion.div
-              className="text-5xl md:text-6xl mb-3"
+              className="text-4xl md:text-5xl mb-2"
               animate={{ y: [0, -5, 0] }}
               transition={{ duration: 2, delay: 0.3, repeat: Infinity }}
             >
               🌍
             </motion.div>
-            <h2 className="text-2xl md:text-3xl font-extrabold text-white mb-1 drop-shadow">English Version</h2>
-            <p className="text-sm md:text-base text-white/90">English Medium Books 📚</p>
+            <h2 className="text-xl md:text-2xl font-extrabold text-white mb-1 drop-shadow">English Version</h2>
+            <p className="text-sm text-white/90">English Medium Books 📚</p>
           </motion.button>
         </div>
 
@@ -294,178 +400,6 @@ const Index = () => {
           ✨ Powered by AI • Made with ❤️ for Students
         </motion.p>
       </div>
-
-      {/* Floating Chat Button */}
-      <AnimatePresence>
-        {!chatOpen && (
-          <motion.button
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            exit={{ scale: 0 }}
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={() => setChatOpen(true)}
-            className="fixed bottom-6 right-6 z-50 w-16 h-16 rounded-full shadow-2xl flex items-center justify-center text-white"
-            style={{ background: "linear-gradient(135deg, #ff6b6b, #ffd93d)" }}
-          >
-            <motion.div animate={{ y: [0, -3, 0] }} transition={{ duration: 1.5, repeat: Infinity }}>
-              <MessageCircle className="w-7 h-7" />
-            </motion.div>
-            <motion.div
-              className="absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center"
-              style={{ background: "#ff4757" }}
-              animate={{ scale: [1, 1.2, 1] }}
-              transition={{ duration: 2, repeat: Infinity }}
-            >
-              <span className="text-[10px] text-white font-bold">!</span>
-            </motion.div>
-          </motion.button>
-        )}
-      </AnimatePresence>
-
-      {/* Chat Window */}
-      <AnimatePresence>
-        {chatOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: 100, scale: 0.8 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 100, scale: 0.8 }}
-            transition={{ type: "spring", damping: 20, stiffness: 200 }}
-            className="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-[400px] z-50 bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden border-2 border-purple-200"
-            style={{ maxHeight: "min(70vh, 520px)" }}
-          >
-            {/* Chat Header */}
-            <div className="p-4 flex items-center gap-3 shrink-0" style={{ background: "linear-gradient(135deg, #667eea, #764ba2)" }}>
-              <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
-                <Bot className="w-6 h-6 text-white" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h3 className="text-white font-bold text-base">পড়াশোনার বন্ধু 🤖</h3>
-                <p className="text-white/80 text-xs">আমাকে যেকোনো কিছু জিজ্ঞেস করো!</p>
-              </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setChatOpen(false)}
-                className="rounded-full text-white hover:bg-white/20 shrink-0"
-              >
-                <X className="w-5 h-5" />
-              </Button>
-            </div>
-
-            {/* Chat Messages */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 min-h-0 bg-gray-50">
-              <motion.div
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                className="flex gap-2"
-              >
-                <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5" style={{ background: "linear-gradient(135deg, #667eea, #764ba2)" }}>
-                  <Bot className="w-4 h-4 text-white" />
-                </div>
-                <div className="bg-white rounded-2xl rounded-tl-sm px-3 py-2.5 max-w-[80%] shadow-sm">
-                  <p className="text-gray-800 text-sm leading-relaxed">
-                    হ্যালো! 👋😊 আমি তোমার পড়াশোনার বন্ধু! আমাকে যেকোনো প্রশ্ন করো — গণিত, ইংরেজি, বাংলা — আমি সাহায্য করবো! 🎓✨
-                  </p>
-                </div>
-              </motion.div>
-
-              {messages.length === 0 && (
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.3 }}
-                  className="flex flex-wrap gap-2"
-                >
-                  {quickQuestions.map((q, i) => (
-                    <button
-                      key={i}
-                      onClick={() => {
-                        setInput(q);
-                        setTimeout(() => sendMessage(), 100);
-                      }}
-                      className="text-xs bg-purple-50 text-purple-700 border border-purple-200 rounded-full px-3 py-1.5 hover:bg-purple-100 transition-colors"
-                    >
-                      {q}
-                    </button>
-                  ))}
-                </motion.div>
-              )}
-
-              {messages.map((m, i) => (
-                <motion.div
-                  key={i}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className={`flex gap-2 ${m.role === "user" ? "justify-end" : ""}`}
-                >
-                  {m.role === "assistant" && (
-                    <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5" style={{ background: "linear-gradient(135deg, #667eea, #764ba2)" }}>
-                      <Bot className="w-4 h-4 text-white" />
-                    </div>
-                  )}
-                  <div
-                    className={`rounded-2xl px-3 py-2.5 max-w-[80%] text-sm leading-relaxed shadow-sm ${
-                      m.role === "user"
-                        ? "rounded-tr-sm text-white"
-                        : "rounded-tl-sm bg-white text-gray-800"
-                    }`}
-                    style={m.role === "user" ? { background: "linear-gradient(135deg, #667eea, #764ba2)" } : undefined}
-                  >
-                    {m.role === "assistant" ? (
-                      <ReactMarkdown
-                        components={{
-                          p: ({ children }) => <p className="mb-1 last:mb-0">{children}</p>,
-                          strong: ({ children }) => <strong className="font-bold text-purple-700">{children}</strong>,
-                          ul: ({ children }) => <ul className="list-disc pl-4 mb-1">{children}</ul>,
-                          ol: ({ children }) => <ol className="list-decimal pl-4 mb-1">{children}</ol>,
-                          li: ({ children }) => <li className="mb-0.5">{children}</li>,
-                        }}
-                      >
-                        {m.content}
-                      </ReactMarkdown>
-                    ) : (
-                      m.content
-                    )}
-                  </div>
-                </motion.div>
-              ))}
-
-              {isLoading && messages[messages.length - 1]?.role === "user" && <TypingDots />}
-              <div ref={scrollRef} />
-            </div>
-
-            {/* Chat Input */}
-            <div className="p-3 border-t border-gray-200 bg-white shrink-0">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  sendMessage();
-                }}
-                className="flex gap-2"
-              >
-                <input
-                  ref={inputRef}
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  placeholder="তোমার প্রশ্ন লেখো... ✍️"
-                  className="flex-1 rounded-full border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 bg-gray-50 text-gray-800 placeholder:text-gray-400"
-                  disabled={isLoading}
-                />
-                <Button
-                  type="submit"
-                  size="icon"
-                  disabled={isLoading || !input.trim()}
-                  className="rounded-full w-10 h-10 shrink-0 text-white"
-                  style={{ background: "linear-gradient(135deg, #667eea, #764ba2)" }}
-                >
-                  {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                </Button>
-              </form>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 };
