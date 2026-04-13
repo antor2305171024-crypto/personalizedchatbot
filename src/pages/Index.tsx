@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
-import { BookOpen, Sparkles, Send, Loader2, Bot, X, GraduationCap, Paperclip, FileText } from "lucide-react";
+import { BookOpen, Sparkles, Send, Loader2, Bot, X, GraduationCap, Paperclip, FileText, Copy, Check, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ReactMarkdown from "react-markdown";
 import kidsSchool from "@/assets/kids-school.png";
@@ -9,6 +9,20 @@ import kidsSchool from "@/assets/kids-school.png";
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat`;
 
 type Msg = { role: "user" | "assistant"; content: string };
+
+const CopyButton = ({ text }: { text: string }) => {
+  const [copied, setCopied] = useState(false);
+  const handleCopy = () => {
+    navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+  return (
+    <button onClick={handleCopy} className="p-1 rounded-md hover:bg-white/20 text-white/60 hover:text-white transition-colors" title="Copy">
+      {copied ? <Check className="w-3 h-3 text-green-400" /> : <Copy className="w-3 h-3" />}
+    </button>
+  );
+};
 
 // Animated floating bubble
 const FloatingBubble = ({ emoji, className, delay = 0, duration = 4 }: { emoji: string; className: string; delay?: number; duration?: number }) => (
@@ -387,29 +401,47 @@ const Index = () => {
                           <Bot className="w-3.5 h-3.5 text-white" />
                         </div>
                       )}
-                      <div
-                        className={`rounded-2xl px-3 py-2 max-w-[80%] text-sm leading-relaxed shadow-sm ${
-                          m.role === "user"
-                            ? "rounded-tr-sm text-white"
-                            : "rounded-tl-sm bg-white text-gray-800"
-                        }`}
-                        style={m.role === "user" ? { background: "linear-gradient(135deg, #667eea, #764ba2)" } : undefined}
-                      >
-                        {m.role === "assistant" ? (
-                          <ReactMarkdown
-                            components={{
-                              p: ({ children }) => <p className="mb-1 last:mb-0">{children}</p>,
-                              strong: ({ children }) => <strong className="font-bold text-purple-700">{children}</strong>,
-                              ul: ({ children }) => <ul className="list-disc pl-4 mb-1">{children}</ul>,
-                              ol: ({ children }) => <ol className="list-decimal pl-4 mb-1">{children}</ol>,
-                              li: ({ children }) => <li className="mb-0.5">{children}</li>,
-                            }}
-                          >
-                            {m.content}
-                          </ReactMarkdown>
-                        ) : (
-                          m.content
-                        )}
+                      <div className="group">
+                        <div
+                          className={`rounded-2xl px-3 py-2 max-w-[80%] text-sm leading-relaxed shadow-sm ${
+                            m.role === "user"
+                              ? "rounded-tr-sm text-white"
+                              : "rounded-tl-sm bg-white text-gray-800"
+                          }`}
+                          style={m.role === "user" ? { background: "linear-gradient(135deg, #667eea, #764ba2)" } : undefined}
+                        >
+                          {m.role === "assistant" ? (
+                            <ReactMarkdown
+                              components={{
+                                p: ({ children }) => <p className="mb-1 last:mb-0">{children}</p>,
+                                strong: ({ children }) => <strong className="font-bold text-purple-700">{children}</strong>,
+                                ul: ({ children }) => <ul className="list-disc pl-4 mb-1">{children}</ul>,
+                                ol: ({ children }) => <ol className="list-decimal pl-4 mb-1">{children}</ol>,
+                                li: ({ children }) => <li className="mb-0.5">{children}</li>,
+                              }}
+                            >
+                              {m.content}
+                            </ReactMarkdown>
+                          ) : (
+                            m.content
+                          )}
+                        </div>
+                        <div className={`flex gap-1 mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+                          {m.role === "assistant" ? (
+                            <CopyButton text={m.content} />
+                          ) : (
+                            <>
+                              <CopyButton text={m.content} />
+                              <button
+                                onClick={() => setInput(m.content)}
+                                className="p-1 rounded-md hover:bg-white/20 text-white/60 hover:text-white transition-colors"
+                                title="Edit"
+                              >
+                                <Pencil className="w-3 h-3" />
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
                     </motion.div>
                   ))}
