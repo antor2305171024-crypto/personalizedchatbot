@@ -240,14 +240,6 @@ const Index = () => {
                     <h3 className="text-white font-bold text-sm">পড়াশোনার বন্ধু 🤖</h3>
                     <p className="text-white/80 text-xs">আমাকে যেকোনো কিছু জিজ্ঞেস করো!</p>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setChatExpanded(false)}
-                    className="rounded-full text-white hover:bg-white/20 shrink-0"
-                  >
-                    <X className="w-5 h-5" />
-                  </Button>
                 </div>
 
                 {/* Chat Messages */}
