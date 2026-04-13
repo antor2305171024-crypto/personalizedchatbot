@@ -545,11 +545,7 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
   const scoredChunks = [...scoredChunkMap.values()].sort((a, b) => b.score - a.score);
 
   if (scoredChunks.length === 0) {
-    const generalContext = allChunks
-      .slice(0, 3)
-      .map((chunk) => chunk.content)
-      .join("\n\n");
-    return { context: generalContext, found: false };
+    return { context: "", found: false };
   }
 
   // Log top 5 scores for debugging
