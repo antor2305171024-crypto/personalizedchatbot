@@ -361,7 +361,25 @@ function getBestWordSimilarity(term: string, words: string[]): number {
   return best;
 }
 
-function scoreChunkContent(content: string, searchTerms: SearchTerm[]): ChunkScore {
+// Detect if the user query is asking for a definition/meaning
+const DEFINITION_QUERY_MARKERS = new Set([
+  "অর্থ", "মানে", "কি", "কী", "meaning", "mean", "mane", "ortho", "what", "define", "definition",
+  "কাকে", "বলে", "বলা", "হচ্ছে", "বোঝায়", "কোনটি", "কোনটা",
+]);
+
+// Markers in content that indicate a definition/explanation
+const DEFINITION_CONTENT_MARKERS = [
+  "হচ্ছে", "মানে", "বলে", "বোঝায়", "অর্থ", "means", "is called", "defined as",
+  "বলা হয়", "কে বলে", "বারবার", "প্রক্রিয়া", "সম্পর্ক",
+];
+
+function isDefinitionQuery(query: string): boolean {
+  const normalized = normalizeText(query);
+  const words = normalized.split(" ");
+  return words.some((w) => DEFINITION_QUERY_MARKERS.has(w) || DEFINITION_QUERY_MARKERS.has(stripCommonSuffixes(w)));
+}
+
+function scoreChunkContent(content: string, searchTerms: SearchTerm[], definitionQuery = false): ChunkScore {
   const normalizedContent = normalizeText(content);
   const chunkWords = tokenizeForSearch(normalizedContent);
   const romanizedChunkWords = [...new Set(chunkWords.map(romanizeForSearch).filter((word) => word.length > 1))];
@@ -419,6 +437,25 @@ function scoreChunkContent(content: string, searchTerms: SearchTerm[]): ChunkSco
     } else if (similarity >= 0.72 && stemmedTerm.length >= 4) {
       score += Math.round(3 * term.weight * similarity);
       fuzzyMatches += 1;
+    }
+  }
+
+  // DEFINITION BONUS: If user asks "X অর্থ কি" / "X মানে কি", boost chunks that contain
+  // definition patterns like "X হচ্ছে ...", "X মানে ...", "X বলে ..."
+  if (definitionQuery && score > 0) {
+    let defBonus = 0;
+    for (const marker of DEFINITION_CONTENT_MARKERS) {
+      if (normalizedContent.includes(marker)) {
+        defBonus += 15;
+      }
+    }
+    if (defBonus > 0) {
+      score += defBonus;
+      // Extra bonus if the chunk has BOTH the subject term AND definition markers together
+      // This strongly prefers "গুণ হচ্ছে বারবার যোগ, ভাগ হচ্ছে বারবার বিয়োগ" over just practice problems
+      if (defBonus >= 30) {
+        score = Math.round(score * 1.5);
+      }
     }
   }
 
