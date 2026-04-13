@@ -62,6 +62,7 @@ const Quiz = () => {
 
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
   const [selectedChapter, setSelectedChapter] = useState<string | null>(null);
+  const [selectedDifficulty, setSelectedDifficulty] = useState<string | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [currentQ, setCurrentQ] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
@@ -71,7 +72,7 @@ const Quiz = () => {
   const [loading, setLoading] = useState(false);
   const [quizDone, setQuizDone] = useState(false);
 
-  const loadQuiz = async (subject: string, chapterName: string) => {
+  const loadQuiz = async (subject: string, chapterName: string, difficulty: string) => {
     setLoading(true);
     setQuestions([]);
     setCurrentQ(0);
@@ -82,7 +83,7 @@ const Quiz = () => {
 
     try {
       const { data, error } = await supabase.functions.invoke("quiz", {
-        body: { subject, chapterName, version },
+        body: { subject, chapterName, version, difficulty },
       });
 
       if (error) throw error;
@@ -118,6 +119,7 @@ const Quiz = () => {
   const resetQuiz = () => {
     setSelectedSubject(null);
     setSelectedChapter(null);
+    setSelectedDifficulty(null);
     setQuestions([]);
     setCurrentQ(0);
     setScore(0);
