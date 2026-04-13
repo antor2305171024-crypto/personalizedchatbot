@@ -156,7 +156,7 @@ const Index = () => {
   ];
 
   return (
-    <div className="min-h-screen relative overflow-hidden flex flex-col" style={{ background: "linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%)" }}>
+    <div className="h-screen relative overflow-hidden flex flex-col" style={{ background: "linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%)" }}>
       {/* Decorative circles */}
       <div className="absolute top-[-100px] left-[-100px] w-[300px] h-[300px] rounded-full opacity-20" style={{ background: "radial-gradient(circle, #ffd700, transparent)" }} />
       <div className="absolute bottom-[-80px] right-[-80px] w-[250px] h-[250px] rounded-full opacity-20" style={{ background: "radial-gradient(circle, #00d2ff, transparent)" }} />
@@ -172,7 +172,7 @@ const Index = () => {
       <div className="absolute top-0 left-0 right-0 h-1.5" style={{ background: "linear-gradient(to right, #ff6b6b, #ffd93d, #6bcb77, #4d96ff, #9b59b6)" }} />
 
       {/* Main content */}
-      <div className="flex-1 flex flex-col items-center px-4 py-6 relative z-10">
+      <div className="flex-1 flex flex-col items-center px-4 py-6 relative z-10 overflow-y-auto">
         {/* Hero section - compact */}
         <motion.div
           initial={{ scale: 0, y: 50 }}
