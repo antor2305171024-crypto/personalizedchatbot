@@ -224,7 +224,7 @@ const Index = () => {
               >
                 <div className="flex items-center gap-2 px-4 py-2">
                   <Bot className="w-5 h-5 text-purple-500 shrink-0" />
-                  <span className="text-gray-400 text-sm flex-1">তোমার প্রশ্ন লেখো... ✍️</span>
+                  <span className="text-gray-400 text-sm flex-1">... ✍️</span>
                   <div
                     className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 text-white"
                     style={{ background: "linear-gradient(135deg, #667eea, #764ba2)" }}
