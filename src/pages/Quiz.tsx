@@ -197,7 +197,6 @@ const Quiz = () => {
                 whileTap={{ scale: 0.98 }}
                 onClick={() => {
                   setSelectedChapter(ch.name);
-                  loadQuiz(selectedSubject, ch.name);
                 }}
                 className="rounded-xl p-4 bg-card border border-border shadow-sm text-left hover:shadow-md transition-shadow flex items-center gap-3"
               >
@@ -265,7 +264,7 @@ const Quiz = () => {
                 setScore(0);
                 setSelectedAnswer(null);
                 setAnswered(false);
-                loadQuiz(selectedSubject, selectedChapter);
+                loadQuiz(selectedSubject, selectedChapter, selectedDifficulty || "medium");
               }}
               className="bg-gradient-to-r from-kid-blue to-kid-cyan text-primary-foreground rounded-xl"
             >
