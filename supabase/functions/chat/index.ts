@@ -578,7 +578,8 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
     preview: c.content.substring(0, 80)
   })));
 
-  const topChunks = scoredChunks.slice(0, 12);
+  const maxChunks = subject === "all" ? 6 : 12;
+  const topChunks = scoredChunks.slice(0, maxChunks);
   const bestChunk = topChunks[0];
   const found = bestChunk.exactMatches > 0 || bestChunk.score >= 24 || (bestChunk.fuzzyMatches >= 2 && bestChunk.score >= 18);
   const context = topChunks
