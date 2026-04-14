@@ -973,7 +973,7 @@ serve(async (req) => {
       systemPrompt += `\nYou MUST start your answer with exactly: "তৃতীয় শ্রেণির বইতে এই প্রশ্নের সরাসরি উত্তর পাওয়া যায়নি, তবে আমি তোমাকে সহজ করে বুঝিয়ে বলছি —" and then give the correct answer simply. Do NOT mention any specific book name like গণিত বই or বাংলা বই.`;
     };
 
-    const tryAttachVerifiedContext = async (queryText: string, context: string, found: boolean) => {
+    const tryAttachVerifiedContext = async (queryText: string, context: string, found: boolean, matchType: MatchType) => {
       if (!found || !context) return false;
       const verified = await verifyDirectTextbookContext(LOVABLE_API_KEY, queryText, context);
       if (!verified) {
@@ -982,18 +982,23 @@ serve(async (req) => {
       }
 
       hasDirectTextbookReference = true;
-      systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে সরাসরি উত্তর পাওয়া গেছে ✅) ---\n${context}\n--- END REFERENCE ---\n\nUse this reference because it directly answers the question. Restate it simply for a Class 3 student. Mention only the labels that exist in the reference. Never mention any PDF page.`;
+      const matchNote = matchType === "direct"
+        ? "পাঠ্যবই থেকে সরাসরি উত্তর বা খুব শক্তিশালী মিল পাওয়া গেছে ✅"
+        : "পাঠ্যবই থেকে খুব কাছাকাছি মিল পাওয়া গেছে ✅";
+      systemPrompt += `\n\n--- TEXTBOOK REFERENCE (${matchNote}) ---\n${context}\n--- END REFERENCE ---\n\nUse this reference because it directly answers or clearly relates to the question. Mention only the labels that exist in the reference. Never mention any PDF page. If the reference covers only part of the user's question, complete the rest from your own correct Class 3 knowledge. Do NOT give a partial answer.`;
       return true;
     };
     systemPrompt += `
 
 SOURCE VALIDATION RULES:
-- Use textbook reference ONLY when it directly answers the exact user question.
-- If a retrieved passage is only loosely related, ignore it completely.
+- If textbook reference is attached below, it means the system found a direct answer or a close topical match in the uploaded books.
+- In that case, you MUST use the reference and mention the book page/lesson labels that are present.
+- If the reference covers only part of the topic, finish the answer with your own correct Class 3 explanation.
 - Only mention a page number when you see [বইয়ের পৃষ্ঠা: X].
 - Only mention a lesson when you see [পাঠ: X]. If that label is missing, do not guess any lesson.
 - If NO textbook reference is attached below, you MUST start your answer with: "তৃতীয় শ্রেণির বইতে এই প্রশ্নের সরাসরি উত্তর পাওয়া যায়নি, তবে আমি তোমাকে সহজ করে বুঝিয়ে বলছি —" then give the correct answer.
-- NEVER say "গণিত বইয়ে নেই" or "বাংলা বইয়ে নেই" — just use the generic phrase above.`;
+- NEVER say "গণিত বইয়ে নেই" or "বাংলা বইয়ে নেই" — just use the generic phrase above.
+- NEVER give a half answer; always finish the topic properly.`;
 
     const lastUserMsg = [...messages].reverse().find((m: any) => m.role === "user");
     if (lastUserMsg && getAllBookIds(subject).length > 0) {
@@ -1023,21 +1028,24 @@ SOURCE VALIDATION RULES:
                 if (translatedText && translatedText.length > 0) {
                   console.log(`Banglish translation: "${textQuery}" → "${translatedText}"`);
                   // Search with BOTH original Banglish AND translated Bengali
-                  const { context: ctx1, found: found1 } = await getBookContext(subject, translatedText);
-                  const { context: ctx2, found: found2 } = await getBookContext(subject, textQuery);
+                   const { context: ctx1, found: found1, matchType: matchType1 } = await getBookContext(subject, translatedText);
+                   const { context: ctx2, found: found2, matchType: matchType2 } = await getBookContext(subject, textQuery);
                   
                   // Use whichever search found better results
                   const found = found1 || found2;
-                  let context = "";
+                   let context = "";
+                   let matchType: MatchType = "none";
                   if (found1 && found2) {
                     // Merge and deduplicate
                     const allContext = new Set([...ctx1.split("\n\n"), ...ctx2.split("\n\n")]);
                     context = [...allContext].slice(0, 12).join("\n\n");
+                     matchType = matchType1 === "direct" || matchType2 === "direct" ? "direct" : "related";
                   } else {
                     context = found1 ? ctx1 : ctx2;
+                     matchType = found1 ? matchType1 : matchType2;
                   }
                   
-                    const attached = await tryAttachVerifiedContext(translatedText, context, found);
+                    const attached = await tryAttachVerifiedContext(translatedText, context, found, matchType);
                     if (!attached) {
                       addFallbackInstruction();
                   }
@@ -1052,8 +1060,8 @@ SOURCE VALIDATION RULES:
           }
           
           if (textQuery) {
-            const { context, found } = await getBookContext(subject, textQuery);
-            const attached = await tryAttachVerifiedContext(textQuery, context, found);
+            const { context, found, matchType } = await getBookContext(subject, textQuery);
+            const attached = await tryAttachVerifiedContext(textQuery, context, found, matchType);
             if (!attached) {
               addFallbackInstruction();
             } else {
