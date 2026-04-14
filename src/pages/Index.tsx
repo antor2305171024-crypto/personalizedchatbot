@@ -211,7 +211,7 @@ const Index = () => {
   ];
 
   return (
-    <div className="h-screen relative overflow-hidden flex flex-col" style={{ background: "linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%)" }}>
+    <div className="h-screen relative overflow-hidden flex flex-col" style={{ background: "linear-gradient(135deg, #f5f0ff 0%, #e8f4f8 40%, #fef6e4 100%)" }}>
       {/* Decorative circles */}
       <div className="absolute top-[-100px] left-[-100px] w-[300px] h-[300px] rounded-full opacity-20" style={{ background: "radial-gradient(circle, #ffd700, transparent)" }} />
       <div className="absolute bottom-[-80px] right-[-80px] w-[250px] h-[250px] rounded-full opacity-20" style={{ background: "radial-gradient(circle, #00d2ff, transparent)" }} />
