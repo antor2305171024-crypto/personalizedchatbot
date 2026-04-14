@@ -859,6 +859,35 @@ function createSseTextResponse(text: string, model = "google/gemini-2.5-flash") 
   });
 }
 
+async function verifyDirectTextbookContext(apiKey: string, question: string, context: string): Promise<boolean> {
+  const verificationPrompt = `Question:\n${question}\n\nReference:\n${context.slice(0, 5000)}\n\nReturn ONLY YES or NO. Return YES only when the reference explicitly and directly answers the exact question. If it is only related, background information, partial overlap, or does not clearly state the answer, return NO. For definition, count, list, and why questions, the exact answer must be clearly present.`;
+
+  const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "google/gemini-2.5-flash-lite",
+      messages: [
+        {
+          role: "system",
+          content: "You are a strict textbook-answer verifier for a children's tutor. Output ONLY YES or NO.",
+        },
+        { role: "user", content: verificationPrompt },
+      ],
+      stream: false,
+    }),
+  });
+
+  if (!response.ok) return false;
+
+  const data = await response.json();
+  const verdict = data.choices?.[0]?.message?.content?.trim().toUpperCase() || "NO";
+  return verdict.startsWith("YES");
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -869,6 +898,25 @@ serve(async (req) => {
 
     let systemPrompt = subjectSystemPrompts[subject] || subjectSystemPrompts.all || subjectSystemPrompts.math;
     let hasDirectTextbookReference = false;
+    let fallbackInstructionAdded = false;
+    const addFallbackInstruction = () => {
+      if (fallbackInstructionAdded) return;
+      fallbackInstructionAdded = true;
+      systemPrompt += `\n\nNo direct textbook answer was found for this question. Answer from your own correct Class 3 knowledge. Do not mention any book, page, lesson, or subject limitation.`;
+    };
+
+    const tryAttachVerifiedContext = async (queryText: string, context: string, found: boolean) => {
+      if (!found || !context) return false;
+      const verified = await verifyDirectTextbookContext(LOVABLE_API_KEY, queryText, context);
+      if (!verified) {
+        console.log("AI verifier rejected textbook context for query:", queryText);
+        return false;
+      }
+
+      hasDirectTextbookReference = true;
+      systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে সরাসরি উত্তর পাওয়া গেছে ✅) ---\n${context}\n--- END REFERENCE ---\n\nUse this reference because it directly answers the question. Restate it simply for a Class 3 student. Mention only the labels that exist in the reference. Never mention any PDF page.`;
+      return true;
+    };
     systemPrompt += `
 
 SOURCE VALIDATION RULES:
@@ -922,9 +970,9 @@ SOURCE VALIDATION RULES:
                     context = found1 ? ctx1 : ctx2;
                   }
                   
-                    if (found && context) {
-                      hasDirectTextbookReference = true;
-                      systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে সরাসরি উত্তর পাওয়া গেছে ✅) ---\n${context}\n--- END REFERENCE ---\n\nUse this reference because it directly answers the question. Restate it simply for a Class 3 student. Mention only the labels that exist in the reference. Never mention any PDF page.`;
+                    const attached = await tryAttachVerifiedContext(translatedText, context, found);
+                    if (!attached) {
+                      addFallbackInstruction();
                   }
                   // Skip the normal search below since we already handled it
                   textQuery = "";
@@ -938,17 +986,21 @@ SOURCE VALIDATION RULES:
           
           if (textQuery) {
             const { context, found } = await getBookContext(subject, textQuery);
-            if (found && context) {
-              hasDirectTextbookReference = true;
-              systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে সরাসরি উত্তর পাওয়া গেছে ✅) ---\n${context}\n--- END REFERENCE ---\n\nUse this reference because it directly answers the question. Restate it simply for a Class 3 student. Mention only the labels that exist in the reference. Never mention any PDF page.`;
+            const attached = await tryAttachVerifiedContext(textQuery, context, found);
+            if (!attached) {
+              addFallbackInstruction();
             } else {
-              systemPrompt += `\n\nNo direct textbook answer was found for this question. Answer from your own correct Class 3 knowledge. Do not mention any book, page, lesson, or subject limitation.`;
+              fallbackInstructionAdded = true;
             }
           }
         }
       } catch (e) {
         console.error("RAG context error:", e);
       }
+    }
+
+    if (!hasDirectTextbookReference) {
+      addFallbackInstruction();
     }
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
