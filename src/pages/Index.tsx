@@ -253,7 +253,7 @@ const Index = () => {
           transition={{ delay: 0.3 }}
           className="text-center mb-4"
         >
-          <h1 className="text-3xl md:text-5xl font-extrabold text-white mb-1 drop-shadow-lg" style={{ textShadow: "2px 4px 8px rgba(0,0,0,0.3)" }}>
+          <h1 className="text-3xl md:text-5xl font-extrabold text-foreground mb-1" style={{ textShadow: "1px 2px 6px rgba(100,80,160,0.15)" }}>
             পড়াশোনার বন্ধু
             <motion.span
               className="inline-block ml-2 origin-bottom-right"
@@ -264,11 +264,10 @@ const Index = () => {
             </motion.span>
           </h1>
           <motion.p
-            className="text-base md:text-xl text-white/90 font-semibold"
+            className="text-base md:text-xl text-muted-foreground font-semibold"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.6 }}
-            style={{ textShadow: "1px 2px 4px rgba(0,0,0,0.2)" }}
           >
             ক্লাস ৩ • AI শিক্ষক • তোমার সেরা বন্ধু! ✨
           </motion.p>
@@ -279,8 +278,7 @@ const Index = () => {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.7 }}
-          className="text-lg md:text-xl font-bold text-white mb-4 drop-shadow"
-          style={{ textShadow: "1px 2px 4px rgba(0,0,0,0.2)" }}
+          className="text-lg md:text-xl font-bold text-foreground mb-4"
         >
           তোমার ভার্সন বেছে নাও! 🎯
         </motion.p>
