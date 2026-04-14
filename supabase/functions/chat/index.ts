@@ -510,21 +510,14 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
   const bookIds = getAllBookIds(subject);
   if (bookIds.length === 0) return { context: "", found: false };
 
-  let allChunks: BookChunk[] = [];
+  // Single query with IN filter — much faster than sequential queries
+  const { data: allChunks, error } = await supabase
+    .from("book_chunks")
+    .select("content, page_number, book_id, chunk_index")
+    .in("book_id", bookIds)
+    .order("chunk_index", { ascending: true });
 
-  for (const bookId of bookIds) {
-    const { data: chunks, error } = await supabase
-      .from("book_chunks")
-      .select("content, page_number, book_id, chunk_index")
-      .eq("book_id", bookId)
-      .order("chunk_index", { ascending: true });
-
-    if (!error && chunks) {
-      allChunks = allChunks.concat(chunks);
-    }
-  }
-
-  if (allChunks.length === 0) return { context: "", found: false };
+  if (error || !allChunks || allChunks.length === 0) return { context: "", found: false };
 
   const searchTerms = generateSearchTerms(userQuery);
   const isDefQuery = isDefinitionQuery(userQuery);
