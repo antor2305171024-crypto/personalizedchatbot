@@ -977,8 +977,7 @@ serve(async (req) => {
       if (!found || !context) return false;
       const verified = await verifyDirectTextbookContext(LOVABLE_API_KEY, queryText, context);
       if (!verified) {
-        console.log("AI verifier rejected textbook context for query:", queryText);
-        return false;
+        console.log("AI verifier rejected textbook context, but heuristic textbook match was accepted:", queryText, { matchType });
       }
 
       hasDirectTextbookReference = true;
