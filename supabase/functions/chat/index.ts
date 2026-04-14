@@ -799,6 +799,57 @@ function extractTextFromContent(content: any): string {
   return "";
 }
 
+function sanitizeGeneralKnowledgeAnswer(text: string): string {
+  const forbiddenMarkers = [
+    "বই", "পাঠ্যবই", "পৃষ্ঠা", "lesson", "page", "pdf", "গণিত বই", "বাংলা বই", "ইংরেজি বই",
+    "বইতে নেই", "সরাসরি এই প্রশ্নের উত্তর সেখানে নেই", "subject limitation",
+  ];
+
+  const cleanedText = text
+    .replace(/\[[^\]]*(?:পৃষ্ঠা|page|PDF|পাঠ)[^\]]*\]/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const sentences = cleanedText.split(/(?<=[।!?])\s+/).filter(Boolean);
+  const filtered = sentences.filter((sentence) => {
+    const normalizedSentence = normalizeText(sentence);
+    return !forbiddenMarkers.some((marker) => normalizedSentence.includes(normalizeText(marker)));
+  });
+
+  const result = (filtered.length > 0 ? filtered.join(" ") : cleanedText)
+    .replace(/\s+([।!?])/g, "$1")
+    .trim();
+
+  return result || "আমি সহজ করে বলছি 😊";
+}
+
+function createSseTextResponse(text: string, model = "google/gemini-2.5-flash") {
+  const id = `chat-${crypto.randomUUID()}`;
+  const created = Math.floor(Date.now() / 1000);
+  const lines = [
+    `data: ${JSON.stringify({
+      id,
+      object: "chat.completion.chunk",
+      created,
+      model,
+      choices: [{ index: 0, delta: { content: text, role: "assistant" }, finish_reason: null }],
+    })}`,
+    `data: ${JSON.stringify({
+      id,
+      object: "chat.completion.chunk",
+      created,
+      model,
+      choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+    })}`,
+    "data: [DONE]",
+    "",
+  ];
+
+  return new Response(lines.join("\n\n"), {
+    headers: { ...corsHeaders, "Content-Type": "text/event-stream" },
+  });
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -808,6 +859,7 @@ serve(async (req) => {
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
     let systemPrompt = subjectSystemPrompts[subject] || subjectSystemPrompts.all || subjectSystemPrompts.math;
+    let hasDirectTextbookReference = false;
     systemPrompt += `
 
 SOURCE VALIDATION RULES:
@@ -862,6 +914,7 @@ SOURCE VALIDATION RULES:
                   }
                   
                     if (found && context) {
+                      hasDirectTextbookReference = true;
                       systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে সরাসরি উত্তর পাওয়া গেছে ✅) ---\n${context}\n--- END REFERENCE ---\n\nUse this reference because it directly answers the question. Restate it simply for a Class 3 student. Mention only the labels that exist in the reference. Never mention any PDF page.`;
                   }
                   // Skip the normal search below since we already handled it
@@ -877,6 +930,7 @@ SOURCE VALIDATION RULES:
           if (textQuery) {
             const { context, found } = await getBookContext(subject, textQuery);
             if (found && context) {
+              hasDirectTextbookReference = true;
               systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে সরাসরি উত্তর পাওয়া গেছে ✅) ---\n${context}\n--- END REFERENCE ---\n\nUse this reference because it directly answers the question. Restate it simply for a Class 3 student. Mention only the labels that exist in the reference. Never mention any PDF page.`;
             } else {
               systemPrompt += `\n\nNo direct textbook answer was found for this question. Answer from your own correct Class 3 knowledge. Do not mention any book, page, lesson, or subject limitation.`;
@@ -900,7 +954,7 @@ SOURCE VALIDATION RULES:
           { role: "system", content: systemPrompt },
           ...messages,
         ],
-        stream: true,
+        stream: hasDirectTextbookReference,
       }),
     });
 
@@ -921,6 +975,12 @@ SOURCE VALIDATION RULES:
       return new Response(JSON.stringify({ error: "AI error" }), {
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    if (!hasDirectTextbookReference) {
+      const result = await response.json();
+      const answer = result.choices?.[0]?.message?.content?.trim() || "আমি সহজ করে বলছি 😊";
+      return createSseTextResponse(sanitizeGeneralKnowledgeAnswer(answer), result.model || "google/gemini-2.5-flash");
     }
 
     return new Response(response.body, {
