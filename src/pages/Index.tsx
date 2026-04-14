@@ -1,14 +1,35 @@
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
-import { BookOpen, Sparkles, Send, Loader2, Bot, X, GraduationCap, Paperclip, FileText, Copy, Check, Pencil } from "lucide-react";
+import { BookOpen, Sparkles, Send, Loader2, Bot, X, GraduationCap, Paperclip, FileText, Copy, Check, Pencil, Image as ImageIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ReactMarkdown from "react-markdown";
 import kidsSchool from "@/assets/kids-school.png";
 
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat`;
 
-type Msg = { role: "user" | "assistant"; content: string };
+type MessageContent = string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
+type Msg = { role: "user" | "assistant"; content: MessageContent };
+
+function getTextContent(content: MessageContent): string {
+  if (typeof content === "string") return content;
+  return content.filter((p) => p.type === "text").map((p) => (p as any).text).join(" ");
+}
+
+function getImageUrl(content: MessageContent): string | null {
+  if (typeof content === "string") return null;
+  const img = content.find((p) => p.type === "image_url") as any;
+  return img?.image_url?.url || null;
+}
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
 
 const CopyButton = ({ text }: { text: string }) => {
   const [copied, setCopied] = useState(false);
@@ -61,6 +82,7 @@ const Index = () => {
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [attachedImage, setAttachedImage] = useState<{ name: string; base64: string } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -85,12 +107,45 @@ const Index = () => {
     navigate(`/home?version=${version}`);
   };
 
+  const handlePaste = async (e: React.ClipboardEvent) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith("image/")) {
+        e.preventDefault();
+        const file = item.getAsFile();
+        if (!file) return;
+        try {
+          const base64 = await fileToBase64(file);
+          setAttachedImage({ name: file.name || "screenshot.png", base64 });
+        } catch (err) {
+          console.error("Paste error:", err);
+        }
+        return;
+      }
+    }
+  };
+
   const sendMessage = async () => {
     const text = input.trim();
-    if (!text || isLoading) return;
+    if (!text && !attachedImage) return;
+    if (isLoading) return;
     setInput("");
-    const userMsg: Msg = { role: "user", content: text };
+
+    let userContent: MessageContent;
+    if (attachedImage) {
+      const parts: MessageContent = [];
+      if (text) parts.push({ type: "text", text });
+      else parts.push({ type: "text", text: "এই ছবিটি দেখো এবং সাহায্য করো" });
+      parts.push({ type: "image_url", image_url: { url: attachedImage.base64 } });
+      userContent = parts;
+    } else {
+      userContent = text;
+    }
+
+    const userMsg: Msg = { role: "user", content: userContent };
     setMessages((prev) => [...prev, userMsg]);
+    setAttachedImage(null);
     setIsLoading(true);
 
     let assistantSoFar = "";
@@ -420,20 +475,25 @@ const Index = () => {
                                 li: ({ children }) => <li className="mb-0.5">{children}</li>,
                               }}
                             >
-                              {m.content}
+                              {getTextContent(m.content)}
                             </ReactMarkdown>
                           ) : (
-                            m.content
+                            <>
+                              {getImageUrl(m.content) && (
+                                <img src={getImageUrl(m.content)!} alt="attached" className="max-w-[200px] rounded-lg mb-1" />
+                              )}
+                              {getTextContent(m.content)}
+                            </>
                           )}
                         </div>
                         <div className={`flex gap-1 mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity ${m.role === "user" ? "justify-end" : "justify-start"}`}>
                           {m.role === "assistant" ? (
-                            <CopyButton text={m.content} />
+                            <CopyButton text={getTextContent(m.content)} />
                           ) : (
                             <>
-                              <CopyButton text={m.content} />
+                              <CopyButton text={getTextContent(m.content)} />
                               <button
-                                onClick={() => setInput(m.content)}
+                                onClick={() => setInput(getTextContent(m.content))}
                                 className="p-1 rounded-md hover:bg-white/20 text-white/60 hover:text-white transition-colors"
                                 title="Edit"
                               >
@@ -452,7 +512,16 @@ const Index = () => {
 
                 {/* Chat Input */}
                 <div className="p-3 border-t border-gray-200 bg-white shrink-0">
-                  {selectedFile && (
+                  {attachedImage && (
+                    <div className="flex items-center gap-2 mb-2 px-2 py-1.5 bg-purple-50 rounded-lg text-xs text-purple-700">
+                      <img src={attachedImage.base64} alt="preview" className="w-10 h-10 rounded object-cover" />
+                      <span className="truncate flex-1">📷 {attachedImage.name}</span>
+                      <button onClick={() => setAttachedImage(null)} className="hover:text-red-500">
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                  {selectedFile && !attachedImage && (
                     <div className="flex items-center gap-2 mb-2 px-2 py-1.5 bg-purple-50 rounded-lg text-xs text-purple-700">
                       <FileText className="w-3.5 h-3.5 shrink-0" />
                       <span className="truncate flex-1">{selectedFile.name}</span>
@@ -473,8 +542,16 @@ const Index = () => {
                       type="file"
                       className="hidden"
                       accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg"
-                      onChange={(e) => {
-                        if (e.target.files?.[0]) setSelectedFile(e.target.files[0]);
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        if (file.type.startsWith("image/")) {
+                          const base64 = await fileToBase64(file);
+                          setAttachedImage({ name: file.name, base64 });
+                        } else {
+                          setSelectedFile(file);
+                        }
+                        if (fileInputRef.current) fileInputRef.current.value = "";
                       }}
                     />
                     <button
@@ -488,6 +565,7 @@ const Index = () => {
                       ref={inputRef}
                       value={input}
                       onChange={(e) => setInput(e.target.value)}
+                      onPaste={handlePaste}
                       placeholder="আমাকে যে কোন কিছু জিজ্ঞাসা করতে পারো .. ✍️"
                       className="flex-1 rounded-full border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 bg-gray-50 text-gray-800 placeholder:text-gray-400"
                       disabled={isLoading}
@@ -495,7 +573,7 @@ const Index = () => {
                     <Button
                       type="submit"
                       size="icon"
-                      disabled={isLoading || !input.trim()}
+                      disabled={isLoading || (!input.trim() && !attachedImage)}
                       className="rounded-full w-9 h-9 shrink-0 text-white"
                       style={{ background: "linear-gradient(135deg, #667eea, #764ba2)" }}
                     >
