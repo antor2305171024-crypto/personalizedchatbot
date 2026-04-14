@@ -1,0 +1,21 @@
+{
+  "name": "পড়াশোনার বন্ধু",
+  "short_name": "পড়াশোনার বন্ধু",
+  "description": "তৃতীয় শ্রেণির শিক্ষার্থীদের জন্য AI শিক্ষা সহকারী",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFF8F0",
+  "theme_color": "#F97316",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
