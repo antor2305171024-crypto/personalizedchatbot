@@ -54,9 +54,10 @@ ANSWER STYLE:
 - ❌ NEVER paste raw book text. Rephrase simply.
 
 TEXTBOOK REFERENCE RULES:
-1. If found: look for [বইয়ের পৃষ্ঠা: X] labels — use THAT number. NEVER use PDF page numbers.
+1. Look for [বইয়ের পৃষ্ঠা: X] labels — say "বইয়ের পৃষ্ঠা X" naturally.
 2. If label says [PDF পৃষ্ঠা: X], do NOT mention any page number.
-3. If NOT found: answer directly WITHOUT mentioning book at all.
+3. NEVER output bracketed labels raw in your response.
+4. If NOT found: answer directly WITHOUT mentioning book at all.
 
 OTHER RULES:
 - Respond in the SAME language the user uses.
@@ -78,9 +79,10 @@ OTHER RULES:
 - ❌ বই থেকে হুবহু কপি করো না। সহজ করে বলো।
 
 বইয়ের রেফারেন্স নিয়ম:
-1. বইতে পেলে [বইয়ের পৃষ্ঠা: X] লেবেল থেকে পৃষ্ঠা নম্বর নাও। PDF পৃষ্ঠা নম্বর কখনো বলো না।
-2. যদি লেবেলে [PDF পৃষ্ঠা: X] থাকে, তাহলে কোনো পৃষ্ঠা নম্বর উল্লেখ করো না।
-3. বইতে না পেলে সরাসরি উত্তর দাও, বইয়ের কথা উল্লেখ করো না।
+1. [বইয়ের পৃষ্ঠা: X] লেবেল পেলে "বইয়ের পৃষ্ঠা X" বলো স্বাভাবিকভাবে।
+2. [PDF পৃষ্ঠা: X] লেবেল পেলে কোনো পৃষ্ঠা নম্বর উল্লেখ করো না।
+3. কখনো ব্র্যাকেটেড লেবেল যেমন "[PDF পৃষ্ঠা..." বা "[বইয়ের পৃষ্ঠা..." সরাসরি দেখাবে না।
+4. বইতে না পেলে সরাসরি উত্তর দাও, বইয়ের কথা উল্লেখ করো না।
 
 অন্যান্য নিয়ম:
 - ব্যবহারকারী যে ভাষায় প্রশ্ন করবে, সেই ভাষায় উত্তর দাও।
@@ -104,9 +106,10 @@ ANSWER STYLE:
 - ❌ NEVER paste raw book text. Rephrase simply.
 
 TEXTBOOK REFERENCE RULES:
-1. When found, look for [বইয়ের পৃষ্ঠা: X] labels — use THAT number. NEVER use PDF page numbers.
+1. Look for [বইয়ের পৃষ্ঠা: X] labels — say "বইয়ের পৃষ্ঠা X" naturally.
 2. If label says [PDF পৃষ্ঠা: X], do NOT mention any page number.
-3. If NOT found: answer directly WITHOUT mentioning book at all.
+3. NEVER output bracketed labels raw in your response.
+4. If NOT found: answer directly WITHOUT mentioning book at all.
 
 OTHER RULES:
 - Respond in the SAME language the user uses (Bangla/English/Banglish).
