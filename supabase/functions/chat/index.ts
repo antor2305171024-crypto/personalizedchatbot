@@ -406,11 +406,162 @@ const DEFINITION_QUERY_MARKERS = new Set([
   "কাকে", "বলে", "বলা", "হচ্ছে", "বোঝায়", "কোনটি", "কোনটা",
 ]);
 
+const COUNT_QUERY_MARKERS = new Set([
+  "কত", "কতটি", "কয়টি", "কয়টি", "মোট", "how many", "total", "number",
+]);
+
+const NUMBER_WORD_MARKERS = [
+  "এক", "দুই", "তিন", "চার", "পাঁচ", "ছয়", "ছয়", "সাত", "আট", "নয়", "নয়", "দশ",
+  "এগারো", "বারো", "তেরো", "চৌদ্দ", "পনেরো", "ষোল", "সতেরো", "আঠারো", "উনিশ", "বিশ",
+  "এগার", "বার", "৫০", "১১", "৩৯", "50", "11", "39",
+];
+
+const DEFINITION_CONNECTORS = ["হচ্ছে", "মানে", "বলে", "বোঝায়", "বলা হয়", "কে বলে"];
+
 
 function isDefinitionQuery(query: string): boolean {
   const normalized = normalizeText(query);
   const words = normalized.split(" ");
   return words.some((w) => DEFINITION_QUERY_MARKERS.has(w) || DEFINITION_QUERY_MARKERS.has(stripCommonSuffixes(w)));
+}
+
+function hasQueryMarker(query: string, markers: Set<string>): boolean {
+  const normalized = normalizeText(query);
+  const words = normalized.split(" ");
+
+  return [...markers].some((marker) => {
+    const normalizedMarker = normalizeText(marker);
+    return normalizedMarker.includes(" ") ? normalized.includes(normalizedMarker) : words.includes(normalizedMarker);
+  });
+}
+
+function stripReferenceMarkers(text: string): string {
+  return text
+    .replace(/(?:^|\n)\s*পৃষ্ঠা\s+[০-৯0-9]+/gi, " ")
+    .replace(/(?:^|\n)\s*(?:page|Page)\s+[0-9]+/g, " ")
+    .replace(/(?:^|\n)\s*(?:পাঠ|lesson|Lesson|অধ্যায়|chapter|Chapter)\s*[:\-–—]?\s*[০-৯0-9A-Za-z]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function containsNumberSignal(text: string): boolean {
+  const normalized = normalizeText(stripReferenceMarkers(text));
+  if (/\b\d+\b/.test(normalized)) return true;
+  return NUMBER_WORD_MARKERS.some((marker) => normalized.includes(normalizeText(marker)));
+}
+
+function contentMatchesTerm(term: string, content: string): boolean {
+  const normalizedContent = normalizeText(content);
+  const chunkWords = tokenizeForSearch(normalizedContent);
+  const romanizedContent = romanizeForSearch(normalizedContent);
+  const romanizedChunkWords = [...new Set(chunkWords.map(romanizeForSearch).filter((word) => word.length > 1))];
+  const normalizedTerm = normalizeText(term);
+  const stemmedTerm = stripCommonSuffixes(normalizedTerm);
+
+  if (normalizedContent.includes(normalizedTerm) || normalizedContent.includes(stemmedTerm)) return true;
+  if (chunkWords.includes(normalizedTerm) || chunkWords.includes(stemmedTerm)) return true;
+
+  if (containsLatinLetters(normalizedTerm)) {
+    const romanizedTerm = romanizeForSearch(stemmedTerm);
+    if (romanizedTerm && romanizedContent.includes(romanizedTerm)) return true;
+    if (romanizedTerm && getBestWordSimilarity(romanizedTerm, romanizedChunkWords) >= 0.9) return true;
+  }
+
+  return getBestWordSimilarity(stemmedTerm, chunkWords) >= 0.88;
+}
+
+function hasDefinitionPattern(content: string, terms: string[]): boolean {
+  const normalizedContent = normalizeText(stripReferenceMarkers(content));
+
+  return terms.some((term) => {
+    const normalizedTerm = stripCommonSuffixes(normalizeText(term));
+    return DEFINITION_CONNECTORS.some((connector) => (
+      normalizedContent.includes(`${normalizedTerm} ${connector}`) ||
+      normalizedContent.includes(`${normalizedTerm}ের ${connector}`) ||
+      normalizedContent.includes(`${normalizedTerm}র ${connector}`)
+    ));
+  });
+}
+
+function looksLikeAlphabetAnswer(query: string, content: string): boolean {
+  const normalizedQuery = normalizeText(query);
+  if (!normalizedQuery.includes("বর্ণমালা")) return true;
+
+  const normalizedContent = normalizeText(stripReferenceMarkers(content));
+  if (normalizedContent.includes("ফলাচিহ্ন") && !normalizedQuery.includes("ফলা")) return false;
+
+  return (
+    normalizedContent.includes("স্বরবর্ণ") ||
+    normalizedContent.includes("ব্যঞ্জনবর্ণ") ||
+    normalizedContent.includes("বর্ণমালায় মোট") ||
+    /(অ\s+আ\s+ই|ক\s+খ\s+গ)/.test(normalizedContent)
+  );
+}
+
+function referenceDirectlyAnswersQuery(
+  query: string,
+  chunks: Array<BookChunk & ChunkScore>,
+  searchTerms: SearchTerm[],
+): boolean {
+  if (chunks.length === 0) return false;
+
+  const bestChunk = chunks[0];
+  const normalizedQuery = normalizeText(query);
+  const keyTerms = extractPriorityTerms(normalizedQuery.split(" ").filter(Boolean));
+  const meaningfulTerms = searchTerms
+    .map((term) => stripCommonSuffixes(term.value))
+    .filter((term) => term.length > 1 && !SEARCH_STOP_WORDS.has(term) && !GENERIC_QUERY_WORDS.has(term));
+  const focusTerms = [...new Set([...keyTerms, ...meaningfulTerms].slice(0, 6))];
+  const matchedTerms = focusTerms.filter((term) => contentMatchesTerm(term, bestChunk.content));
+  const coverage = focusTerms.length > 0 ? matchedTerms.length / focusTerms.length : 1;
+
+  if (bestChunk.exactMatches === 0 && bestChunk.fuzzyMatches < 2) return false;
+  if (focusTerms.length > 0 && coverage < 0.5 && bestChunk.exactMatches < 2) return false;
+  if (!looksLikeAlphabetAnswer(query, bestChunk.content)) return false;
+
+  if (isDefinitionQuery(query) && !hasDefinitionPattern(bestChunk.content, matchedTerms.length > 0 ? matchedTerms : focusTerms)) {
+    return false;
+  }
+
+  if (hasQueryMarker(query, COUNT_QUERY_MARKERS) && !containsNumberSignal(bestChunk.content)) {
+    return false;
+  }
+
+  return true;
+}
+
+function extractPrintedBookPage(content: string): string | null {
+  const banglaPageMatch = content.match(/(?:^|\n)\s*পৃষ্ঠা\s+([০-৯0-9]+)/);
+  if (banglaPageMatch) return banglaPageMatch[1];
+
+  const engPageMatch = content.match(/(?:^|\n)\s*(?:Page|page)\s+(\d+)/);
+  return engPageMatch?.[1] ?? null;
+}
+
+function extractLessonReference(content: string): string | null {
+  const banglaLessonMatch = content.match(/(?:^|\n)\s*(?:পাঠ|অধ্যায়)\s*[:\-–—]?\s*([০-৯0-9]+)/);
+  if (banglaLessonMatch) return banglaLessonMatch[1];
+
+  const englishLessonMatch = content.match(/(?:^|\n)\s*(?:Lesson|lesson|Chapter|chapter)\s*[:\-–—]?\s*(\d+)/);
+  return englishLessonMatch?.[1] ?? null;
+}
+
+function buildChunkReferenceLabel(chunk: BookChunk): string {
+  const labels: string[] = [];
+  const bookPage = extractPrintedBookPage(chunk.content);
+  const lesson = extractLessonReference(chunk.content);
+
+  if (bookPage) {
+    labels.push(`[বইয়ের পৃষ্ঠা: ${bookPage}]`);
+  } else if (chunk.page_number !== null) {
+    labels.push(`[PDF পৃষ্ঠা: ${chunk.page_number}]`);
+  }
+
+  if (lesson) {
+    labels.push(`[পাঠ: ${lesson}]`);
+  }
+
+  return labels.join(" ");
 }
 
 function scoreChunkContent(content: string, searchTerms: SearchTerm[], definitionQuery = false): ChunkScore {
@@ -482,11 +633,10 @@ function scoreChunkContent(content: string, searchTerms: SearchTerm[], definitio
       .filter(t => !DEFINITION_QUERY_MARKERS.has(t.value) && !GENERIC_QUERY_WORDS.has(t.value) && !SEARCH_STOP_WORDS.has(t.value))
       .map(t => t.value);
     
-    const defConnectors = ["হচ্ছে", "মানে", "বলে", "বোঝায়", "বলা হয়", "কে বলে"];
     let defBonus = 0;
     
     for (const term of subjectTerms) {
-      for (const connector of defConnectors) {
+      for (const connector of DEFINITION_CONNECTORS) {
         // Check if "{term} {connector}" or "{term}er {connector}" pattern exists
         if (normalizedContent.includes(`${term} ${connector}`) || 
             normalizedContent.includes(`${term}ের ${connector}`) ||
@@ -589,18 +739,23 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
   const maxChunks = subject === "all" ? 6 : 12;
   const topChunks = scoredChunks.slice(0, maxChunks);
   const bestChunk = topChunks[0];
-  const found = bestChunk.exactMatches > 0 || bestChunk.score >= 24 || (bestChunk.fuzzyMatches >= 2 && bestChunk.score >= 18);
+  const scoreLooksGood = bestChunk.exactMatches > 0 || bestChunk.score >= 24 || (bestChunk.fuzzyMatches >= 2 && bestChunk.score >= 18);
+  const found = scoreLooksGood && referenceDirectlyAnswersQuery(userQuery, topChunks, searchTerms);
+
+  if (!found) {
+    console.log("Rejected weak textbook match for query:", userQuery, {
+      bestScore: bestChunk.score,
+      exactMatches: bestChunk.exactMatches,
+      fuzzyMatches: bestChunk.fuzzyMatches,
+      preview: bestChunk.content.substring(0, 120),
+    });
+    return { context: "", found: false };
+  }
+
   const context = topChunks
     .map((chunk) => {
-      // Extract actual book page from content if present (e.g., "পৃষ্ঠা ১১" or "Page 84")
-      const banglaPageMatch = chunk.content.match(/পৃষ্ঠা\s+([০-৯]+)/);
-      const engPageMatch = chunk.content.match(/(?:^|\n)\s*(?:Page|page)\s+(\d+)/);
-      const bookPageLabel = banglaPageMatch
-        ? `[বইয়ের পৃষ্ঠা: ${banglaPageMatch[1]}]`
-        : engPageMatch
-          ? `[বইয়ের পৃষ্ঠা: ${engPageMatch[1]}]`
-          : `[PDF পৃষ্ঠা: ${chunk.page_number}]`;
-      return `${bookPageLabel}\n${chunk.content}`;
+      const referenceLabel = buildChunkReferenceLabel(chunk);
+      return `${referenceLabel}\n${chunk.content}`;
     })
     .join("\n\n");
 
@@ -653,6 +808,16 @@ serve(async (req) => {
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
     let systemPrompt = subjectSystemPrompts[subject] || subjectSystemPrompts.all || subjectSystemPrompts.math;
+    systemPrompt += `
+
+SOURCE VALIDATION RULES:
+- Use textbook reference ONLY when it directly answers the exact user question.
+- If a retrieved passage is only loosely related, ignore it completely and answer correctly from your own knowledge.
+- If NO textbook reference is attached, NEVER mention any book, textbook, lesson, page, or subject name like গণিত/বাংলা/ইংরেজি বই.
+- NEVER say "বইতে নেই", "গণিত বইয়ে নেই", "এই বিষয়ে বইতে নেই", or anything similar.
+- Only mention a page number when you see [বইয়ের পৃষ্ঠা: X].
+- Only mention a lesson when you see [পাঠ: X]. If that label is missing, do not guess any lesson.
+- If answering from your own knowledge, give the direct correct answer in simple Class 3 language with no reference note.`;
 
     const lastUserMsg = [...messages].reverse().find((m: any) => m.role === "user");
     if (lastUserMsg && getAllBookIds(subject).length > 0) {
@@ -696,8 +861,8 @@ serve(async (req) => {
                     context = found1 ? ctx1 : ctx2;
                   }
                   
-                  if (found && context) {
-                    systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে পাওয়া গেছে ✅) ---\n${context}\n--- END REFERENCE ---\n\n🚨 STRICTLY MANDATORY: The answer IS in the textbook above. You MUST base your answer on EXACTLY what the textbook says. Do NOT use your own knowledge or give a different definition. Read the textbook reference carefully, find the relevant definition/explanation, and restate it in simple child-friendly language. Mention "বইয়ের পৃষ্ঠা" (book page, NOT PDF page) and পাঠ (lesson) number. If the book says "ভাগ মানে বারবার বিয়োগ করা" then YOU MUST say that — do NOT replace it with your own definition.`;
+                    if (found && context) {
+                      systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে সরাসরি উত্তর পাওয়া গেছে ✅) ---\n${context}\n--- END REFERENCE ---\n\nUse this reference because it directly answers the question. Restate it simply for a Class 3 student. Mention only the labels that exist in the reference. Never mention any PDF page.`;
                   }
                   // Skip the normal search below since we already handled it
                   textQuery = "";
@@ -712,7 +877,9 @@ serve(async (req) => {
           if (textQuery) {
             const { context, found } = await getBookContext(subject, textQuery);
             if (found && context) {
-              systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে পাওয়া গেছে ✅) ---\n${context}\n--- END REFERENCE ---\n\n🚨 STRICTLY MANDATORY: The answer IS in the textbook above. You MUST base your answer on EXACTLY what the textbook says. Do NOT use your own knowledge or give a different definition. Read the textbook reference carefully, find the relevant definition/explanation, and restate it in simple child-friendly language. Mention "বইয়ের পৃষ্ঠা" (book page, NOT PDF page) and পাঠ (lesson) number. If the book says "ভাগ মানে বারবার বিয়োগ করা" then YOU MUST say that — do NOT replace it with your own definition.`;
+              systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে সরাসরি উত্তর পাওয়া গেছে ✅) ---\n${context}\n--- END REFERENCE ---\n\nUse this reference because it directly answers the question. Restate it simply for a Class 3 student. Mention only the labels that exist in the reference. Never mention any PDF page.`;
+            } else {
+              systemPrompt += `\n\nNo direct textbook answer was found for this question. Answer from your own correct Class 3 knowledge. Do not mention any book, page, lesson, or subject limitation.`;
             }
           }
         }
