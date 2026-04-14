@@ -213,9 +213,9 @@ const Index = () => {
   return (
     <div className="h-screen relative overflow-hidden flex flex-col" style={{ background: "linear-gradient(135deg, #f5f0ff 0%, #e8f4f8 40%, #fef6e4 100%)" }}>
       {/* Decorative circles */}
-      <div className="absolute top-[-100px] left-[-100px] w-[300px] h-[300px] rounded-full opacity-20" style={{ background: "radial-gradient(circle, #ffd700, transparent)" }} />
-      <div className="absolute bottom-[-80px] right-[-80px] w-[250px] h-[250px] rounded-full opacity-20" style={{ background: "radial-gradient(circle, #00d2ff, transparent)" }} />
-      <div className="absolute top-[30%] right-[-50px] w-[200px] h-[200px] rounded-full opacity-15" style={{ background: "radial-gradient(circle, #ff6b6b, transparent)" }} />
+      <div className="absolute top-[-100px] left-[-100px] w-[300px] h-[300px] rounded-full opacity-30" style={{ background: "radial-gradient(circle, #c4b5fd, transparent)" }} />
+      <div className="absolute bottom-[-80px] right-[-80px] w-[250px] h-[250px] rounded-full opacity-25" style={{ background: "radial-gradient(circle, #a7f3d0, transparent)" }} />
+      <div className="absolute top-[30%] right-[-50px] w-[200px] h-[200px] rounded-full opacity-20" style={{ background: "radial-gradient(circle, #fecaca, transparent)" }} />
 
       {/* Floating emojis */}
       <FloatingBubble emoji="📚" className="top-[10%] left-[8%]" delay={0} duration={3.5} />
