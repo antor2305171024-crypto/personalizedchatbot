@@ -984,7 +984,7 @@ serve(async (req) => {
       const matchNote = matchType === "direct"
         ? "পাঠ্যবই থেকে সরাসরি উত্তর বা খুব শক্তিশালী মিল পাওয়া গেছে ✅"
         : "পাঠ্যবই থেকে খুব কাছাকাছি মিল পাওয়া গেছে ✅";
-      systemPrompt += `\n\n--- TEXTBOOK REFERENCE (${matchNote}) ---\n${context}\n--- END REFERENCE ---\n\nUse this reference because it directly answers or clearly relates to the question. Mention only the labels that exist in the reference. Never mention any PDF page. If the reference covers only part of the user's question, complete the rest from your own correct Class 3 knowledge. Do NOT give a partial answer.`;
+      systemPrompt += `\n\nA textbook reference IS attached for this question. So you MUST NOT say that the answer was not found in the book. Do NOT use the fallback opening sentence. Mention the attached বইয়ের পৃষ্ঠা / পাঠ labels naturally if they exist.\n\n--- TEXTBOOK REFERENCE (${matchNote}) ---\n${context}\n--- END REFERENCE ---\n\nUse this reference because it directly answers or clearly relates to the question. Mention only the labels that exist in the reference. Never mention any PDF page. If the reference covers only part of the user's question, complete the rest from your own correct Class 3 knowledge. Do NOT give a partial answer.`;
       return true;
     };
     systemPrompt += `
