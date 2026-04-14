@@ -152,6 +152,8 @@ type ChunkScore = {
   fuzzyMatches: number;
 };
 
+type MatchType = "direct" | "related" | "none";
+
 const SEARCH_STOP_WORDS = new Set([
   "কি", "কী", "কেন", "কিভাবে", "কীভাবে", "কোথায়", "কোথায়", "কবে", "কোন", "কোনো", "কোনও",
   "এই", "ঐ", "ওই", "তা", "তো", "না", "নাকি", "যে", "যেটা", "যেটি", "এটা", "এটি", "ওটা",
@@ -557,6 +559,48 @@ function referenceDirectlyAnswersQuery(
   return true;
 }
 
+function referenceCloselyMatchesQuery(
+  query: string,
+  chunks: Array<BookChunk & ChunkScore>,
+  searchTerms: SearchTerm[],
+): boolean {
+  if (chunks.length === 0) return false;
+
+  const bestChunk = chunks[0];
+  const normalizedQuery = normalizeText(query);
+  const keyTerms = extractPriorityTerms(normalizedQuery.split(" ").filter(Boolean));
+  const meaningfulTerms = searchTerms
+    .map((term) => stripCommonSuffixes(term.value))
+    .filter((term) => term.length > 1 && !SEARCH_STOP_WORDS.has(term) && !GENERIC_QUERY_WORDS.has(term));
+  const focusTerms = [...new Set([...keyTerms, ...meaningfulTerms].slice(0, 6))];
+  const matchedTerms = focusTerms.filter((term) => contentMatchesTerm(term, bestChunk.content));
+  const coverage = focusTerms.length > 0 ? matchedTerms.length / focusTerms.length : 0;
+
+  if (!looksLikeAlphabetAnswer(query, bestChunk.content)) return false;
+  if (focusTerms.length > 0 && matchedTerms.length === 0) return false;
+
+  if (hasQueryMarker(query, COUNT_QUERY_MARKERS) && !containsNumberSignal(bestChunk.content) && coverage < 0.5) {
+    return false;
+  }
+
+  if (hasQueryMarker(query, WHY_QUERY_MARKERS)) {
+    const normalizedContent = normalizeText(stripReferenceMarkers(bestChunk.content));
+    const hasCauseLanguage = CAUSAL_CONNECTORS.some((connector) => normalizedContent.includes(connector));
+    if (!hasCauseLanguage && coverage < 0.6) return false;
+  }
+
+  if (isDefinitionQuery(query) && matchedTerms.length === 0) {
+    return false;
+  }
+
+  if (bestChunk.exactMatches >= 1) return true;
+  if (bestChunk.fuzzyMatches >= 2 && bestChunk.score >= 14) return true;
+  if (coverage >= 0.5 && bestChunk.score >= 12) return true;
+  if (coverage >= 0.34 && bestChunk.score >= 18) return true;
+
+  return false;
+}
+
 function extractPrintedBookPage(content: string): string | null {
   const banglaPageMatch = content.match(/(?:^|\n)\s*পৃষ্ঠা\s+([০-৯0-9]+)/);
   if (banglaPageMatch) return banglaPageMatch[1];
@@ -687,13 +731,13 @@ function scoreChunkContent(content: string, searchTerms: SearchTerm[], definitio
   return { score, exactMatches, fuzzyMatches };
 }
 
-async function getBookContext(subject: string, userQuery: string): Promise<{ context: string; found: boolean }> {
+async function getBookContext(subject: string, userQuery: string): Promise<{ context: string; found: boolean; matchType: MatchType }> {
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const supabase = createClient(supabaseUrl, supabaseKey);
 
   const bookIds = getAllBookIds(subject);
-  if (bookIds.length === 0) return { context: "", found: false };
+  if (bookIds.length === 0) return { context: "", found: false, matchType: "none" };
 
   // Single query with IN filter — much faster than sequential queries
   const { data: allChunks, error } = await supabase
@@ -702,7 +746,7 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
     .in("book_id", bookIds)
     .order("chunk_index", { ascending: true });
 
-  if (error || !allChunks || allChunks.length === 0) return { context: "", found: false };
+  if (error || !allChunks || allChunks.length === 0) return { context: "", found: false, matchType: "none" };
 
   const searchTerms = generateSearchTerms(userQuery);
   const isDefQuery = isDefinitionQuery(userQuery);
@@ -754,7 +798,7 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
   const scoredChunks = [...scoredChunkMap.values()].sort((a, b) => b.score - a.score);
 
   if (scoredChunks.length === 0) {
-    return { context: "", found: false };
+    return { context: "", found: false, matchType: "none" };
   }
 
   // Log top 5 scores for debugging
@@ -767,7 +811,10 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
   const topChunks = scoredChunks.slice(0, maxChunks);
   const bestChunk = topChunks[0];
   const scoreLooksGood = bestChunk.exactMatches > 0 || bestChunk.score >= 24 || (bestChunk.fuzzyMatches >= 2 && bestChunk.score >= 18);
-  const found = scoreLooksGood && referenceDirectlyAnswersQuery(userQuery, topChunks, searchTerms);
+  const directMatch = scoreLooksGood && referenceDirectlyAnswersQuery(userQuery, topChunks, searchTerms);
+  const relatedMatch = !directMatch && referenceCloselyMatchesQuery(userQuery, topChunks, searchTerms);
+  const found = directMatch || relatedMatch;
+  const matchType: MatchType = directMatch ? "direct" : relatedMatch ? "related" : "none";
 
   if (!found) {
     console.log("Rejected weak textbook match for query:", userQuery, {
@@ -776,7 +823,7 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
       fuzzyMatches: bestChunk.fuzzyMatches,
       preview: bestChunk.content.substring(0, 120),
     });
-    return { context: "", found: false };
+    return { context: "", found: false, matchType: "none" };
   }
 
   const context = topChunks
@@ -786,7 +833,9 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
     })
     .join("\n\n");
 
-  return { context, found };
+  console.log("Accepted textbook match for query:", userQuery, { matchType, bestScore: bestChunk.score });
+
+  return { context, found, matchType };
 }
 
 function getAllBookIds(subject: string): string[] {
