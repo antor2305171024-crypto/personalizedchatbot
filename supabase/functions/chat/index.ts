@@ -29,8 +29,9 @@ ANSWER STYLE:
 - ❌ NEVER paste raw book text. Rephrase simply.
 
 TEXTBOOK REFERENCE RULES:
-1. When textbook content is found, mention "বইয়ের পৃষ্ঠা" (book page, NOT PDF page) and পাঠ number.
-2. If NOT found: answer directly WITHOUT mentioning book/page at all.
+1. When textbook content is found, look for [বইয়ের পৃষ্ঠা: X] labels — use THAT number as the page. NEVER use PDF page numbers.
+2. If the label says [PDF পৃষ্ঠা: X], do NOT mention any page number — just skip it.
+3. If NOT found: answer directly WITHOUT mentioning book/page at all.
 
 OTHER RULES:
 - Respond in the SAME language the user uses (Bangla/English/Banglish).
@@ -52,8 +53,9 @@ ANSWER STYLE:
 - ❌ NEVER paste raw book text. Rephrase simply.
 
 TEXTBOOK REFERENCE RULES:
-1. If found: mention "বইয়ের পৃষ্ঠা" (book page, NOT PDF page) and lesson.
-2. If NOT found: answer directly WITHOUT mentioning book at all.
+1. If found: look for [বইয়ের পৃষ্ঠা: X] labels — use THAT number. NEVER use PDF page numbers.
+2. If label says [PDF পৃষ্ঠা: X], do NOT mention any page number.
+3. If NOT found: answer directly WITHOUT mentioning book at all.
 
 OTHER RULES:
 - Respond in the SAME language the user uses.
@@ -75,8 +77,9 @@ OTHER RULES:
 - ❌ বই থেকে হুবহু কপি করো না। সহজ করে বলো।
 
 বইয়ের রেফারেন্স নিয়ম:
-1. বইতে পেলে "বইয়ের পৃষ্ঠা" (PDF পেজ না) আর পাঠ নম্বর উল্লেখ করো।
-2. বইতে না পেলে সরাসরি উত্তর দাও, বইয়ের কথা উল্লেখ করো না।
+1. বইতে পেলে [বইয়ের পৃষ্ঠা: X] লেবেল থেকে পৃষ্ঠা নম্বর নাও। PDF পৃষ্ঠা নম্বর কখনো বলো না।
+2. যদি লেবেলে [PDF পৃষ্ঠা: X] থাকে, তাহলে কোনো পৃষ্ঠা নম্বর উল্লেখ করো না।
+3. বইতে না পেলে সরাসরি উত্তর দাও, বইয়ের কথা উল্লেখ করো না।
 
 অন্যান্য নিয়ম:
 - ব্যবহারকারী যে ভাষায় প্রশ্ন করবে, সেই ভাষায় উত্তর দাও।
@@ -100,8 +103,9 @@ ANSWER STYLE:
 - ❌ NEVER paste raw book text. Rephrase simply.
 
 TEXTBOOK REFERENCE RULES:
-1. When found, mention "বইয়ের পৃষ্ঠা" and পাঠ/lesson number.
-2. If NOT found: answer directly WITHOUT mentioning book at all.
+1. When found, look for [বইয়ের পৃষ্ঠা: X] labels — use THAT number. NEVER use PDF page numbers.
+2. If label says [PDF পৃষ্ঠা: X], do NOT mention any page number.
+3. If NOT found: answer directly WITHOUT mentioning book at all.
 
 OTHER RULES:
 - Respond in the SAME language the user uses (Bangla/English/Banglish).
@@ -583,7 +587,17 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
   const bestChunk = topChunks[0];
   const found = bestChunk.exactMatches > 0 || bestChunk.score >= 24 || (bestChunk.fuzzyMatches >= 2 && bestChunk.score >= 18);
   const context = topChunks
-    .map((chunk) => chunk.content)
+    .map((chunk) => {
+      // Extract actual book page from content if present (e.g., "পৃষ্ঠা ১১" or "Page 84")
+      const banglaPageMatch = chunk.content.match(/পৃষ্ঠা\s+([০-৯]+)/);
+      const engPageMatch = chunk.content.match(/(?:^|\n)\s*(?:Page|page)\s+(\d+)/);
+      const bookPageLabel = banglaPageMatch
+        ? `[বইয়ের পৃষ্ঠা: ${banglaPageMatch[1]}]`
+        : engPageMatch
+          ? `[বইয়ের পৃষ্ঠা: ${engPageMatch[1]}]`
+          : `[PDF পৃষ্ঠা: ${chunk.page_number}]`;
+      return `${bookPageLabel}\n${chunk.content}`;
+    })
     .join("\n\n");
 
   return { context, found };
