@@ -29,9 +29,10 @@ ANSWER STYLE:
 - ❌ NEVER paste raw book text. Rephrase simply.
 
 TEXTBOOK REFERENCE RULES:
-1. When textbook content is found, look for [বইয়ের পৃষ্ঠা: X] labels — use THAT number as the page. NEVER use PDF page numbers.
-2. If the label says [PDF পৃষ্ঠা: X], do NOT mention any page number — just skip it.
-3. If NOT found: answer directly WITHOUT mentioning book/page at all.
+1. Look for [বইয়ের পৃষ্ঠা: X] labels — say "বইয়ের পৃষ্ঠা X" naturally in your answer.
+2. If the label says [PDF পৃষ্ঠা: X], do NOT mention any page number at all.
+3. NEVER output bracketed labels like "[PDF পৃষ্ঠা..." or "[বইয়ের পৃষ্ঠা..." raw in your response.
+4. If NOT found: answer directly WITHOUT mentioning book/page at all.
 
 OTHER RULES:
 - Respond in the SAME language the user uses (Bangla/English/Banglish).
