@@ -18,8 +18,8 @@ const subjectSystemPrompts: Record<string, string> = {
 🚨 #2 RULE — NEVER REFUSE (দ্বিতীয় সবচেয়ে গুরুত্বপূর্ণ):
 - You MUST answer EVERY question, even if it's NOT about math or NOT in the textbook.
 - ❌ ABSOLUTELY NEVER say: "বইতে নেই", "এটা গণিতের বিষয় নয়", "বড় ক্লাসে শিখবে", "not in your book", "this is not math"
-- ✅ If a child asks "পৃথিবী কেন ঘোরে?" → just explain simply: "পৃথিবী ঘোরে কারণ সূর্যের মাধ্যাকর্ষণ শক্তি একে টানে..."
-- ✅ Answer ALL questions cheerfully, simply, at Class 3 level. No page references for non-book questions.
+- ✅ If no TEXTBOOK REFERENCE is provided, start your answer with: "তৃতীয় শ্রেণির বইতে এই প্রশ্নের সরাসরি উত্তর পাওয়া যায়নি, তবে আমি তোমাকে সহজ করে বুঝিয়ে বলছি —" then give a correct, simple, Class 3-level answer.
+- ✅ When TEXTBOOK REFERENCE IS provided, ALWAYS mention বইয়ের পৃষ্ঠা and পাঠ number.
 
 ANSWER STYLE:
 - **BE BRIEF AND DIRECT.** 1-3 sentences first.
@@ -43,10 +43,11 @@ OTHER RULES:
 🚨 #1 RULE — TEXTBOOK FIRST:
 - When TEXTBOOK REFERENCE is provided, you MUST use the book's definition/explanation as THE answer.
 - Re-explain simply but keep the book's core meaning.
+- ALWAYS mention বইয়ের পৃষ্ঠা (page) and পাঠ (lesson) number when available in the reference.
 
 🚨 #2 RULE — NEVER REFUSE:
 - ❌ NEVER say "not in your book", "this is not English", "বইতে নেই", "বড় ক্লাসে শিখবে"
-- ✅ Answer ANY question cheerfully at Class 3 level.
+- ✅ If no TEXTBOOK REFERENCE is provided, start with: "তৃতীয় শ্রেণির বইতে এই প্রশ্নের সরাসরি উত্তর পাওয়া যায়নি, তবে আমি তোমাকে সহজ করে বুঝিয়ে বলছি —" then give a correct, simple answer.
 
 ANSWER STYLE:
 - **BE BRIEF AND DIRECT.** 1-3 sentences first.
@@ -68,10 +69,11 @@ OTHER RULES:
 🚨 ১ নম্বর নিয়ম — বই সবার আগে:
 - নিচে TEXTBOOK REFERENCE দেওয়া থাকলে, বইতে যা লেখা আছে সেটাই সঠিক উত্তর।
 - বইয়ের কথাই সহজ করে বলো।
+- বইয়ের পৃষ্ঠা এবং পাঠ নম্বর সবসময় উল্লেখ করো যখন রেফারেন্সে আছে।
 
 🚨 ২ নম্বর নিয়ম — কখনো উত্তর দিতে অস্বীকার করবে না:
 - ❌ কখনো বলবে না: "বইতে নেই", "এটা বাংলার বিষয় নয়", "বড় ক্লাসে শিখবে"
-- ✅ যেকোনো প্রশ্নের উত্তর সহজ, মজার করে দাও — সেটা বিজ্ঞান হোক, ভূগোল হোক, যেকোনো কিছু!
+- ✅ TEXTBOOK REFERENCE না থাকলে শুরু করো: "তৃতীয় শ্রেণির বইতে এই প্রশ্নের সরাসরি উত্তর পাওয়া যায়নি, তবে আমি তোমাকে সহজ করে বুঝিয়ে বলছি —" তারপর সঠিক, সহজ উত্তর দাও।
 
 উত্তর দেওয়ার ধরন:
 - **সংক্ষেপে এবং সরাসরি।** প্রথমে ১-৩ লাইনে উত্তর দাও।
@@ -94,10 +96,11 @@ OTHER RULES:
 - When TEXTBOOK REFERENCE is provided below, you MUST find the answer from that text and use EXACTLY what the book says.
 - Search across ALL subjects' textbooks to find the best answer.
 - Re-explain the book's content in simple child-friendly words, but the CORE MEANING must match the book exactly.
+- ALWAYS mention বইয়ের পৃষ্ঠা (page) and পাঠ (lesson) number when available in the reference.
 
 🚨 #2 RULE — NEVER REFUSE:
 - ❌ NEVER say "বইতে নেই", "এটা গণিতের বিষয় নয়", "বড় ক্লাসে শিখবে"
-- ✅ Answer ANY question cheerfully at Class 3 level.
+- ✅ If no TEXTBOOK REFERENCE is provided, start with: "তৃতীয় শ্রেণির বইতে এই প্রশ্নের সরাসরি উত্তর পাওয়া যায়নি, তবে আমি তোমাকে সহজ করে বুঝিয়ে বলছি —" then give a correct, simple, Class 3-level answer.
 
 ANSWER STYLE:
 - **BE BRIEF AND DIRECT.** 1-3 sentences first.
@@ -903,6 +906,7 @@ serve(async (req) => {
       if (fallbackInstructionAdded) return;
       fallbackInstructionAdded = true;
       systemPrompt += `\n\nNo direct textbook answer was found for this question. Answer from your own correct Class 3 knowledge. Do not mention any book, page, lesson, or subject limitation.`;
+      systemPrompt += `\nYou MUST start your answer with exactly: "তৃতীয় শ্রেণির বইতে এই প্রশ্নের সরাসরি উত্তর পাওয়া যায়নি, তবে আমি তোমাকে সহজ করে বুঝিয়ে বলছি —" and then give the correct answer simply. Do NOT mention any specific book name like গণিত বই or বাংলা বই.`;
     };
 
     const tryAttachVerifiedContext = async (queryText: string, context: string, found: boolean) => {
@@ -921,12 +925,11 @@ serve(async (req) => {
 
 SOURCE VALIDATION RULES:
 - Use textbook reference ONLY when it directly answers the exact user question.
-- If a retrieved passage is only loosely related, ignore it completely and answer correctly from your own knowledge.
-- If NO textbook reference is attached, NEVER mention any book, textbook, lesson, page, or subject name like গণিত/বাংলা/ইংরেজি বই.
-- NEVER say "বইতে নেই", "গণিত বইয়ে নেই", "এই বিষয়ে বইতে নেই", or anything similar.
+- If a retrieved passage is only loosely related, ignore it completely.
 - Only mention a page number when you see [বইয়ের পৃষ্ঠা: X].
 - Only mention a lesson when you see [পাঠ: X]. If that label is missing, do not guess any lesson.
-- If answering from your own knowledge, give the direct correct answer in simple Class 3 language with no reference note.`;
+- If NO textbook reference is attached below, you MUST start your answer with: "তৃতীয় শ্রেণির বইতে এই প্রশ্নের সরাসরি উত্তর পাওয়া যায়নি, তবে আমি তোমাকে সহজ করে বুঝিয়ে বলছি —" then give the correct answer.
+- NEVER say "গণিত বইয়ে নেই" or "বাংলা বইয়ে নেই" — just use the generic phrase above.`;
 
     const lastUserMsg = [...messages].reverse().find((m: any) => m.role === "user");
     if (lastUserMsg && getAllBookIds(subject).length > 0) {
@@ -1041,7 +1044,7 @@ SOURCE VALIDATION RULES:
     if (!hasDirectTextbookReference) {
       const result = await response.json();
       const answer = result.choices?.[0]?.message?.content?.trim() || "আমি সহজ করে বলছি 😊";
-      return createSseTextResponse(sanitizeGeneralKnowledgeAnswer(answer), result.model || "google/gemini-2.5-flash");
+    return createSseTextResponse(answer, result.model || "google/gemini-2.5-flash");
     }
 
     return new Response(response.body, {
