@@ -585,12 +585,12 @@ const Index = () => {
         </motion.div>
       </div>
 
-      {/* Footer - fixed at bottom */}
+      {/* Footer - fixed at bottom of screen */}
       <motion.p
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 1.2 }}
-        className="text-sm text-gray-600 text-center py-3 relative z-10"
+        className="fixed bottom-0 left-0 right-0 text-sm text-gray-600 text-center py-3 z-50 bg-white/60 backdrop-blur-sm"
       >
         ✨ Powered by AI • Made with Team InferX ❤️ For Elementary Students
       </motion.p>
