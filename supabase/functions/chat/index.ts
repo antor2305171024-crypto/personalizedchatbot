@@ -615,7 +615,7 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
-    let systemPrompt = subjectSystemPrompts[subject] || subjectSystemPrompts.math;
+    let systemPrompt = subjectSystemPrompts[subject] || subjectSystemPrompts.all || subjectSystemPrompts.math;
 
     const lastUserMsg = [...messages].reverse().find((m: any) => m.role === "user");
     if (lastUserMsg && getAllBookIds(subject).length > 0) {
