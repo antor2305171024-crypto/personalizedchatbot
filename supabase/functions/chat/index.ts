@@ -410,6 +410,8 @@ const COUNT_QUERY_MARKERS = new Set([
   "কত", "কতটি", "কয়টি", "কয়টি", "মোট", "how many", "total", "number",
 ]);
 
+const WHY_QUERY_MARKERS = new Set(["কেন", "why"]);
+
 const NUMBER_WORD_MARKERS = [
   "এক", "দুই", "তিন", "চার", "পাঁচ", "ছয়", "ছয়", "সাত", "আট", "নয়", "নয়", "দশ",
   "এগারো", "বারো", "তেরো", "চৌদ্দ", "পনেরো", "ষোল", "সতেরো", "আঠারো", "উনিশ", "বিশ",
@@ -417,6 +419,7 @@ const NUMBER_WORD_MARKERS = [
 ];
 
 const DEFINITION_CONNECTORS = ["হচ্ছে", "মানে", "বলে", "বোঝায়", "বলা হয়", "কে বলে"];
+const CAUSAL_CONNECTORS = ["কারণ", "কারণে", "জন্য", "তাই", "সেজন্য", "এজন্য", "because"];
 
 
 function isDefinitionQuery(query: string): boolean {
@@ -525,6 +528,12 @@ function referenceDirectlyAnswersQuery(
 
   if (hasQueryMarker(query, COUNT_QUERY_MARKERS) && !containsNumberSignal(bestChunk.content)) {
     return false;
+  }
+
+  if (hasQueryMarker(query, WHY_QUERY_MARKERS)) {
+    const normalizedContent = normalizeText(stripReferenceMarkers(bestChunk.content));
+    const hasCauseLanguage = CAUSAL_CONNECTORS.some((connector) => normalizedContent.includes(connector));
+    if (!hasCauseLanguage) return false;
   }
 
   return true;
