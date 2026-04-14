@@ -863,7 +863,7 @@ function createSseTextResponse(text: string, model = "google/gemini-2.5-flash") 
 }
 
 async function verifyDirectTextbookContext(apiKey: string, question: string, context: string): Promise<boolean> {
-  const verificationPrompt = `Question:\n${question}\n\nReference:\n${context.slice(0, 5000)}\n\nReturn ONLY YES or NO. Return YES only when the reference explicitly and directly answers the exact question. If it is only related, background information, partial overlap, or does not clearly state the answer, return NO. For definition, count, list, and why questions, the exact answer must be clearly present.`;
+  const verificationPrompt = `Question:\n${question}\n\nReference:\n${context.slice(0, 5000)}\n\nReturn ONLY YES or NO.\nReturn YES if the reference contains enough information to meaningfully answer the question — it can be a definition, explanation, example, or related discussion that covers the topic.\nReturn NO only if the reference is completely unrelated to the question topic, or is about a different subject entirely.\nFor example: if the question is "ভাগ মানে কী" and the reference discusses division (ভাগ) with examples, return YES even if no single sentence says "ভাগ মানে হলো...".`;
 
   const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
     method: "POST",
@@ -876,7 +876,7 @@ async function verifyDirectTextbookContext(apiKey: string, question: string, con
       messages: [
         {
           role: "system",
-          content: "You are a strict textbook-answer verifier for a children's tutor. Output ONLY YES or NO.",
+          content: "You are a textbook-relevance verifier for a children's tutor. Return YES if the reference is about the same topic as the question and can help answer it. Return NO only if the reference is unrelated. Output ONLY YES or NO.",
         },
         { role: "user", content: verificationPrompt },
       ],
