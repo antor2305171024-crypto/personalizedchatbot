@@ -512,7 +512,16 @@ const Index = () => {
 
                 {/* Chat Input */}
                 <div className="p-3 border-t border-gray-200 bg-white shrink-0">
-                  {selectedFile && (
+                  {attachedImage && (
+                    <div className="flex items-center gap-2 mb-2 px-2 py-1.5 bg-purple-50 rounded-lg text-xs text-purple-700">
+                      <img src={attachedImage.base64} alt="preview" className="w-10 h-10 rounded object-cover" />
+                      <span className="truncate flex-1">📷 {attachedImage.name}</span>
+                      <button onClick={() => setAttachedImage(null)} className="hover:text-red-500">
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                  {selectedFile && !attachedImage && (
                     <div className="flex items-center gap-2 mb-2 px-2 py-1.5 bg-purple-50 rounded-lg text-xs text-purple-700">
                       <FileText className="w-3.5 h-3.5 shrink-0" />
                       <span className="truncate flex-1">{selectedFile.name}</span>
@@ -533,8 +542,16 @@ const Index = () => {
                       type="file"
                       className="hidden"
                       accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg"
-                      onChange={(e) => {
-                        if (e.target.files?.[0]) setSelectedFile(e.target.files[0]);
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        if (file.type.startsWith("image/")) {
+                          const base64 = await fileToBase64(file);
+                          setAttachedImage({ name: file.name, base64 });
+                        } else {
+                          setSelectedFile(file);
+                        }
+                        if (fileInputRef.current) fileInputRef.current.value = "";
                       }}
                     />
                     <button
@@ -548,6 +565,7 @@ const Index = () => {
                       ref={inputRef}
                       value={input}
                       onChange={(e) => setInput(e.target.value)}
+                      onPaste={handlePaste}
                       placeholder="আমাকে যে কোন কিছু জিজ্ঞাসা করতে পারো .. ✍️"
                       className="flex-1 rounded-full border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 bg-gray-50 text-gray-800 placeholder:text-gray-400"
                       disabled={isLoading}
@@ -555,7 +573,7 @@ const Index = () => {
                     <Button
                       type="submit"
                       size="icon"
-                      disabled={isLoading || !input.trim()}
+                      disabled={isLoading || (!input.trim() && !attachedImage)}
                       className="rounded-full w-9 h-9 shrink-0 text-white"
                       style={{ background: "linear-gradient(135deg, #667eea, #764ba2)" }}
                     >
