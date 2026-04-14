@@ -584,6 +584,10 @@ function getAllBookIds(subject: string): string[] {
       "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
     ],
   };
+  if (subject === "all") {
+    // Return all book IDs from all subjects
+    return Object.values(bookIdMap).flat();
+  }
   return bookIdMap[subject] || [];
 }
 

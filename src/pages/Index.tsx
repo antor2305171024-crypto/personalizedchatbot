@@ -166,7 +166,7 @@ const Index = () => {
           "Content-Type": "application/json",
           Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
         },
-        body: JSON.stringify({ messages: [...messages, userMsg], subject: "math" }),
+        body: JSON.stringify({ messages: [...messages, userMsg], subject: "all" }),
       });
 
       if (!resp.ok || !resp.body) {
