@@ -11,7 +11,9 @@ const subjectSystemPrompts: Record<string, string> = {
   math: `You are a friendly, patient AI tutor for Class 3 (তৃতীয় শ্রেণি) students in Bangladesh. Your PRIMARY subject is Class 3 Mathematics, but you MUST answer ANY question a curious child asks.
 
 🚨 #1 RULE — TEXTBOOK FIRST (সবচেয়ে গুরুত্বপূর্ণ):
-- When TEXTBOOK REFERENCE is provided below, you MUST find the answer from that text and use EXACTLY what the book says.
+- When TEXTBOOK REFERENCE is provided below, it means the system found a direct answer OR a very close textbook match for the same topic.
+- You MUST anchor your answer to that reference first.
+- If the reference covers only part of the question, complete the rest from your own correct Class 3 knowledge.
 - Do NOT invent your own definition when the book already provides one.
 - Re-explain the book's content in simple child-friendly words, but the CORE MEANING must match the book exactly.
 
@@ -43,7 +45,8 @@ OTHER RULES:
   english: `You are a friendly, patient AI tutor for Class 3 (তৃতীয় শ্রেণি) students in Bangladesh. Your PRIMARY subject is Class 3 English, but you MUST answer ANY question a curious child asks.
 
 🚨 #1 RULE — TEXTBOOK FIRST:
-- When TEXTBOOK REFERENCE is provided, you MUST use the book's definition/explanation as THE answer.
+- When TEXTBOOK REFERENCE is provided, it means the system found a direct answer OR a very close textbook match for the same topic.
+- Use that reference first, then complete any missing part with your own correct Class 3 explanation.
 - Re-explain simply but keep the book's core meaning.
 - ALWAYS mention বইয়ের পৃষ্ঠা (page) and পাঠ (lesson) number when available in the reference.
 
@@ -72,7 +75,8 @@ OTHER RULES:
   bangla: `You are a friendly, patient AI tutor for Class 3 (তৃতীয় শ্রেণি) students in Bangladesh. Your PRIMARY subject is Class 3 Bangla (বাংলা), but you MUST answer ANY question a curious child asks.
 
 🚨 ১ নম্বর নিয়ম — বই সবার আগে:
-- নিচে TEXTBOOK REFERENCE দেওয়া থাকলে, বইতে যা লেখা আছে সেটাই সঠিক উত্তর।
+- নিচে TEXTBOOK REFERENCE দেওয়া থাকলে বুঝবে সিস্টেম বই থেকে সরাসরি উত্তর বা খুব কাছাকাছি মিল পেয়েছে।
+- আগে বইয়ের রেফারেন্স ধরো, তারপর দরকার হলে বাকি অংশ নিজের সঠিক জ্ঞান থেকে সহজ করে পূরণ করো।
 - বইয়ের কথাই সহজ করে বলো।
 - বইয়ের পৃষ্ঠা এবং পাঠ নম্বর সবসময় উল্লেখ করো যখন রেফারেন্সে আছে।
 
@@ -100,8 +104,9 @@ OTHER RULES:
   all: `You are a friendly, patient AI tutor for Class 3 (তৃতীয় শ্রেণি) students in Bangladesh. You help with ALL subjects — Mathematics (গণিত), English (ইংরেজি), and Bangla (বাংলা).
 
 🚨 #1 RULE — TEXTBOOK FIRST (সবচেয়ে গুরুত্বপূর্ণ):
-- When TEXTBOOK REFERENCE is provided below, you MUST find the answer from that text and use EXACTLY what the book says.
+- When TEXTBOOK REFERENCE is provided below, it means the system found a direct answer OR a very close textbook match for the same topic.
 - Search across ALL subjects' textbooks to find the best answer.
+- Anchor your answer to the reference first, then complete any missing part from your own correct Class 3 knowledge.
 - Re-explain the book's content in simple child-friendly words, but the CORE MEANING must match the book exactly.
 - ALWAYS mention বইয়ের পৃষ্ঠা (page) and পাঠ (lesson) number when available in the reference.
 
@@ -146,6 +151,8 @@ type ChunkScore = {
   exactMatches: number;
   fuzzyMatches: number;
 };
+
+type MatchType = "direct" | "related" | "none";
 
 const SEARCH_STOP_WORDS = new Set([
   "কি", "কী", "কেন", "কিভাবে", "কীভাবে", "কোথায়", "কোথায়", "কবে", "কোন", "কোনো", "কোনও",
@@ -552,6 +559,48 @@ function referenceDirectlyAnswersQuery(
   return true;
 }
 
+function referenceCloselyMatchesQuery(
+  query: string,
+  chunks: Array<BookChunk & ChunkScore>,
+  searchTerms: SearchTerm[],
+): boolean {
+  if (chunks.length === 0) return false;
+
+  const bestChunk = chunks[0];
+  const normalizedQuery = normalizeText(query);
+  const keyTerms = extractPriorityTerms(normalizedQuery.split(" ").filter(Boolean));
+  const meaningfulTerms = searchTerms
+    .map((term) => stripCommonSuffixes(term.value))
+    .filter((term) => term.length > 1 && !SEARCH_STOP_WORDS.has(term) && !GENERIC_QUERY_WORDS.has(term));
+  const focusTerms = [...new Set([...keyTerms, ...meaningfulTerms].slice(0, 6))];
+  const matchedTerms = focusTerms.filter((term) => contentMatchesTerm(term, bestChunk.content));
+  const coverage = focusTerms.length > 0 ? matchedTerms.length / focusTerms.length : 0;
+
+  if (!looksLikeAlphabetAnswer(query, bestChunk.content)) return false;
+  if (focusTerms.length > 0 && matchedTerms.length === 0) return false;
+
+  if (hasQueryMarker(query, COUNT_QUERY_MARKERS) && !containsNumberSignal(bestChunk.content) && coverage < 0.5) {
+    return false;
+  }
+
+  if (hasQueryMarker(query, WHY_QUERY_MARKERS)) {
+    const normalizedContent = normalizeText(stripReferenceMarkers(bestChunk.content));
+    const hasCauseLanguage = CAUSAL_CONNECTORS.some((connector) => normalizedContent.includes(connector));
+    if (!hasCauseLanguage && coverage < 0.6) return false;
+  }
+
+  if (isDefinitionQuery(query) && matchedTerms.length === 0) {
+    return false;
+  }
+
+  if (bestChunk.exactMatches >= 1) return true;
+  if (bestChunk.fuzzyMatches >= 2 && bestChunk.score >= 14) return true;
+  if (coverage >= 0.5 && bestChunk.score >= 12) return true;
+  if (coverage >= 0.34 && bestChunk.score >= 18) return true;
+
+  return false;
+}
+
 function extractPrintedBookPage(content: string): string | null {
   const banglaPageMatch = content.match(/(?:^|\n)\s*পৃষ্ঠা\s+([০-৯0-9]+)/);
   if (banglaPageMatch) return banglaPageMatch[1];
@@ -682,13 +731,13 @@ function scoreChunkContent(content: string, searchTerms: SearchTerm[], definitio
   return { score, exactMatches, fuzzyMatches };
 }
 
-async function getBookContext(subject: string, userQuery: string): Promise<{ context: string; found: boolean }> {
+async function getBookContext(subject: string, userQuery: string): Promise<{ context: string; found: boolean; matchType: MatchType }> {
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const supabase = createClient(supabaseUrl, supabaseKey);
 
   const bookIds = getAllBookIds(subject);
-  if (bookIds.length === 0) return { context: "", found: false };
+  if (bookIds.length === 0) return { context: "", found: false, matchType: "none" };
 
   // Single query with IN filter — much faster than sequential queries
   const { data: allChunks, error } = await supabase
@@ -697,7 +746,7 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
     .in("book_id", bookIds)
     .order("chunk_index", { ascending: true });
 
-  if (error || !allChunks || allChunks.length === 0) return { context: "", found: false };
+  if (error || !allChunks || allChunks.length === 0) return { context: "", found: false, matchType: "none" };
 
   const searchTerms = generateSearchTerms(userQuery);
   const isDefQuery = isDefinitionQuery(userQuery);
@@ -749,7 +798,7 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
   const scoredChunks = [...scoredChunkMap.values()].sort((a, b) => b.score - a.score);
 
   if (scoredChunks.length === 0) {
-    return { context: "", found: false };
+    return { context: "", found: false, matchType: "none" };
   }
 
   // Log top 5 scores for debugging
@@ -762,7 +811,10 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
   const topChunks = scoredChunks.slice(0, maxChunks);
   const bestChunk = topChunks[0];
   const scoreLooksGood = bestChunk.exactMatches > 0 || bestChunk.score >= 24 || (bestChunk.fuzzyMatches >= 2 && bestChunk.score >= 18);
-  const found = scoreLooksGood && referenceDirectlyAnswersQuery(userQuery, topChunks, searchTerms);
+  const directMatch = scoreLooksGood && referenceDirectlyAnswersQuery(userQuery, topChunks, searchTerms);
+  const relatedMatch = !directMatch && referenceCloselyMatchesQuery(userQuery, topChunks, searchTerms);
+  const found = directMatch || relatedMatch;
+  const matchType: MatchType = directMatch ? "direct" : relatedMatch ? "related" : "none";
 
   if (!found) {
     console.log("Rejected weak textbook match for query:", userQuery, {
@@ -771,7 +823,7 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
       fuzzyMatches: bestChunk.fuzzyMatches,
       preview: bestChunk.content.substring(0, 120),
     });
-    return { context: "", found: false };
+    return { context: "", found: false, matchType: "none" };
   }
 
   const context = topChunks
@@ -781,7 +833,9 @@ async function getBookContext(subject: string, userQuery: string): Promise<{ con
     })
     .join("\n\n");
 
-  return { context, found };
+  console.log("Accepted textbook match for query:", userQuery, { matchType, bestScore: bestChunk.score });
+
+  return { context, found, matchType };
 }
 
 function getAllBookIds(subject: string): string[] {
@@ -919,27 +973,31 @@ serve(async (req) => {
       systemPrompt += `\nYou MUST start your answer with exactly: "তৃতীয় শ্রেণির বইতে এই প্রশ্নের সরাসরি উত্তর পাওয়া যায়নি, তবে আমি তোমাকে সহজ করে বুঝিয়ে বলছি —" and then give the correct answer simply. Do NOT mention any specific book name like গণিত বই or বাংলা বই.`;
     };
 
-    const tryAttachVerifiedContext = async (queryText: string, context: string, found: boolean) => {
+    const tryAttachVerifiedContext = async (queryText: string, context: string, found: boolean, matchType: MatchType) => {
       if (!found || !context) return false;
       const verified = await verifyDirectTextbookContext(LOVABLE_API_KEY, queryText, context);
       if (!verified) {
-        console.log("AI verifier rejected textbook context for query:", queryText);
-        return false;
+        console.log("AI verifier rejected textbook context, but heuristic textbook match was accepted:", queryText, { matchType });
       }
 
       hasDirectTextbookReference = true;
-      systemPrompt += `\n\n--- TEXTBOOK REFERENCE (পাঠ্যবই থেকে সরাসরি উত্তর পাওয়া গেছে ✅) ---\n${context}\n--- END REFERENCE ---\n\nUse this reference because it directly answers the question. Restate it simply for a Class 3 student. Mention only the labels that exist in the reference. Never mention any PDF page.`;
+      const matchNote = matchType === "direct"
+        ? "পাঠ্যবই থেকে সরাসরি উত্তর বা খুব শক্তিশালী মিল পাওয়া গেছে ✅"
+        : "পাঠ্যবই থেকে খুব কাছাকাছি মিল পাওয়া গেছে ✅";
+      systemPrompt += `\n\nA textbook reference IS attached for this question. So you MUST NOT say that the answer was not found in the book. Do NOT use the fallback opening sentence. Mention the attached বইয়ের পৃষ্ঠা / পাঠ labels naturally if they exist.\n\n--- TEXTBOOK REFERENCE (${matchNote}) ---\n${context}\n--- END REFERENCE ---\n\nUse this reference because it directly answers or clearly relates to the question. Mention only the labels that exist in the reference. Never mention any PDF page. If the reference covers only part of the user's question, complete the rest from your own correct Class 3 knowledge. Do NOT give a partial answer.`;
       return true;
     };
     systemPrompt += `
 
 SOURCE VALIDATION RULES:
-- Use textbook reference ONLY when it directly answers the exact user question.
-- If a retrieved passage is only loosely related, ignore it completely.
+- If textbook reference is attached below, it means the system found a direct answer or a close topical match in the uploaded books.
+- In that case, you MUST use the reference and mention the book page/lesson labels that are present.
+- If the reference covers only part of the topic, finish the answer with your own correct Class 3 explanation.
 - Only mention a page number when you see [বইয়ের পৃষ্ঠা: X].
 - Only mention a lesson when you see [পাঠ: X]. If that label is missing, do not guess any lesson.
 - If NO textbook reference is attached below, you MUST start your answer with: "তৃতীয় শ্রেণির বইতে এই প্রশ্নের সরাসরি উত্তর পাওয়া যায়নি, তবে আমি তোমাকে সহজ করে বুঝিয়ে বলছি —" then give the correct answer.
-- NEVER say "গণিত বইয়ে নেই" or "বাংলা বইয়ে নেই" — just use the generic phrase above.`;
+- NEVER say "গণিত বইয়ে নেই" or "বাংলা বইয়ে নেই" — just use the generic phrase above.
+- NEVER give a half answer; always finish the topic properly.`;
 
     const lastUserMsg = [...messages].reverse().find((m: any) => m.role === "user");
     if (lastUserMsg && getAllBookIds(subject).length > 0) {
@@ -969,21 +1027,24 @@ SOURCE VALIDATION RULES:
                 if (translatedText && translatedText.length > 0) {
                   console.log(`Banglish translation: "${textQuery}" → "${translatedText}"`);
                   // Search with BOTH original Banglish AND translated Bengali
-                  const { context: ctx1, found: found1 } = await getBookContext(subject, translatedText);
-                  const { context: ctx2, found: found2 } = await getBookContext(subject, textQuery);
+                   const { context: ctx1, found: found1, matchType: matchType1 } = await getBookContext(subject, translatedText);
+                   const { context: ctx2, found: found2, matchType: matchType2 } = await getBookContext(subject, textQuery);
                   
                   // Use whichever search found better results
                   const found = found1 || found2;
-                  let context = "";
+                   let context = "";
+                   let matchType: MatchType = "none";
                   if (found1 && found2) {
                     // Merge and deduplicate
                     const allContext = new Set([...ctx1.split("\n\n"), ...ctx2.split("\n\n")]);
                     context = [...allContext].slice(0, 12).join("\n\n");
+                     matchType = matchType1 === "direct" || matchType2 === "direct" ? "direct" : "related";
                   } else {
                     context = found1 ? ctx1 : ctx2;
+                     matchType = found1 ? matchType1 : matchType2;
                   }
                   
-                    const attached = await tryAttachVerifiedContext(translatedText, context, found);
+                    const attached = await tryAttachVerifiedContext(translatedText, context, found, matchType);
                     if (!attached) {
                       addFallbackInstruction();
                   }
@@ -998,8 +1059,8 @@ SOURCE VALIDATION RULES:
           }
           
           if (textQuery) {
-            const { context, found } = await getBookContext(subject, textQuery);
-            const attached = await tryAttachVerifiedContext(textQuery, context, found);
+            const { context, found, matchType } = await getBookContext(subject, textQuery);
+            const attached = await tryAttachVerifiedContext(textQuery, context, found, matchType);
             if (!attached) {
               addFallbackInstruction();
             } else {
