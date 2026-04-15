@@ -92,6 +92,34 @@ const Index = () => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  // Global paste listener - auto-expand chat and attach image from anywhere on the page
+  useEffect(() => {
+    const handleGlobalPaste = async (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith("image/")) {
+          e.preventDefault();
+          const file = item.getAsFile();
+          if (!file) return;
+          try {
+            const base64 = await fileToBase64(file);
+            setAttachedImage({ name: file.name || "screenshot.png", base64 });
+            if (!chatExpanded) {
+              setChatExpanded(true);
+              setTimeout(() => inputRef.current?.focus(), 200);
+            }
+          } catch (err) {
+            console.error("Paste error:", err);
+          }
+          return;
+        }
+      }
+    };
+    document.addEventListener("paste", handleGlobalPaste);
+    return () => document.removeEventListener("paste", handleGlobalPaste);
+  }, [chatExpanded]);
+
   useEffect(() => {
     if (!chatExpanded) return;
     const handleClickOutside = (e: MouseEvent) => {
