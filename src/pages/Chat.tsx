@@ -856,7 +856,7 @@ const Chat = () => {
                           )}
                           {/* Source badge */}
                           {displaySource && (
-                            <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-[11px] font-body">
+                            <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-kid-cyan/10 border border-kid-cyan/30 text-kid-cyan text-[11px] font-body">
                               <span>📖</span>
                               <span className="font-medium">{displaySource}</span>
                             </div>
@@ -865,7 +865,7 @@ const Chat = () => {
                           {!msg.detailed && !msg.detailedLoading && textContent && !textContent.startsWith("❌") && (
                             <button
                               onClick={() => requestDetailed(i)}
-                              className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-kid-purple/15 to-kid-pink/15 hover:from-kid-purple/25 hover:to-kid-pink/25 border border-kid-purple/30 text-kid-purple text-xs font-medium font-body transition-all"
+                              className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-kid-cyan/10 hover:bg-kid-cyan/20 border border-kid-cyan/30 text-kid-cyan text-xs font-medium font-body transition-all"
                             >
                               <Sparkles className="w-3 h-3" />
                               {isBangla ? "বিস্তারিত বলুন" : "Tell me more"}
