@@ -135,7 +135,7 @@ export default {
         "wave-hand": "wave-hand 2.5s infinite",
         "pop-in": "pop-in 0.5s ease-out forwards",
         "slide-up-fade": "slide-up-fade 0.6s ease-out forwards",
-        "fade-pulse": "fade-pulse 2.2s ease-in-out infinite",
+        "fade-pulse": "fade-pulse 4s ease-in-out infinite",
       },
     },
   },
