@@ -96,7 +96,7 @@ export default {
         },
         "bounce-slow": {
           "0%, 100%": { transform: "translateY(0)" },
-          "50%": { transform: "translateY(-20px)" },
+          "50%": { transform: "translateY(-6px)" },
         },
         "sparkle": {
           "0%, 100%": { opacity: "1", transform: "scale(1)" },
@@ -126,7 +126,7 @@ export default {
         "accordion-up": "accordion-up 0.2s ease-out",
         "float": "float 3s ease-in-out infinite",
         "wiggle": "wiggle 2s ease-in-out infinite",
-        "bounce-slow": "bounce-slow 2s ease-in-out infinite",
+        "bounce-slow": "bounce-slow 3.5s ease-in-out infinite",
         "sparkle": "sparkle 2s ease-in-out infinite",
         "wave-hand": "wave-hand 2.5s infinite",
         "pop-in": "pop-in 0.5s ease-out forwards",
