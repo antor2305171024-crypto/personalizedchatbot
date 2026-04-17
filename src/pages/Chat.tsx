@@ -798,7 +798,18 @@ const Chat = () => {
 
             <AnimatePresence mode="popLayout">
               {messages.map((msg, i) => {
-                const textContent = typeof msg.content === "string" ? msg.content : getTextContent(msg.content);
+                const rawText = typeof msg.content === "string" ? msg.content : getTextContent(msg.content);
+                // Defensive: strip any stray markers + leaked meta-headers from displayed text
+                const textContent = rawText
+                  .replace(/\[SOURCE:[^\]]*\]/gi, "")
+                  .replace(/\[GENERATE_IMAGE:[^\]]*\]/gi, "")
+                  .replace(/^\s*(সংক্ষিপ্ত\s*(উত্তর)?\s*মোড|short\s*(answer)?\s*mode|বিস্তারিত\s*মোড|detailed\s*mode)\s*:?\s*\n+/i, "")
+                  .trim();
+                // Also extract source from raw text if msg.source missing (handles old/cached responses)
+                const inlineSource = !msg.source && msg.role === "assistant"
+                  ? rawText.match(/\[SOURCE:\s*([^\]]+)\]/i)?.[1]?.trim()
+                  : null;
+                const displaySource = msg.source || inlineSource || undefined;
                 return (
                 <motion.div
                   key={i}
