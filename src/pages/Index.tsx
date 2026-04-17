@@ -547,17 +547,34 @@ const Index = () => {
                           style={m.role === "user" ? { background: "linear-gradient(135deg, #667eea, #764ba2)" } : undefined}
                         >
                           {m.role === "assistant" ? (
-                            <ReactMarkdown
-                              components={{
-                                p: ({ children }) => <p className="mb-1 last:mb-0">{children}</p>,
-                                strong: ({ children }) => <strong className="font-bold text-purple-700">{children}</strong>,
-                                ul: ({ children }) => <ul className="list-disc pl-4 mb-1">{children}</ul>,
-                                ol: ({ children }) => <ol className="list-decimal pl-4 mb-1">{children}</ol>,
-                                li: ({ children }) => <li className="mb-0.5">{children}</li>,
-                              }}
-                            >
-                              {getTextContent(m.content)}
-                            </ReactMarkdown>
+                            <>
+                              <ReactMarkdown
+                                components={{
+                                  p: ({ children }) => <p className="mb-1 last:mb-0">{children}</p>,
+                                  strong: ({ children }) => <strong className="font-bold text-purple-700">{children}</strong>,
+                                  ul: ({ children }) => <ul className="list-disc pl-4 mb-1">{children}</ul>,
+                                  ol: ({ children }) => <ol className="list-decimal pl-4 mb-1">{children}</ol>,
+                                  li: ({ children }) => <li className="mb-0.5">{children}</li>,
+                                }}
+                              >
+                                {extractImageMarker(getTextContent(m.content)).cleanText}
+                              </ReactMarkdown>
+                              {m.imagePending && (
+                                <div className="mt-2 flex items-center gap-2 text-xs text-purple-600">
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  <span>ছবি আঁকছি... 🎨</span>
+                                </div>
+                              )}
+                              {m.imageUrl && !m.imagePending && (
+                                <a href={m.imageUrl} target="_blank" rel="noopener noreferrer" className="block mt-2">
+                                  <img
+                                    src={m.imageUrl}
+                                    alt="AI illustration"
+                                    className="max-w-full rounded-lg border border-purple-200 shadow-sm hover:shadow-md transition-shadow"
+                                  />
+                                </a>
+                              )}
+                            </>
                           ) : (
                             <>
                               {getImageUrl(m.content) && (
@@ -570,8 +587,21 @@ const Index = () => {
                         <div className={`flex gap-1 mt-0.5 transition-opacity ${m.role === "user" ? "justify-end" : "justify-start"}`}>
                           {m.role === "assistant" ? (
                             <>
-                              <CopyButton text={getTextContent(m.content)} />
-                              <SpeakButton text={getTextContent(m.content)} isBangla={true} />
+                              <CopyButton text={extractImageMarker(getTextContent(m.content)).cleanText} />
+                              <SpeakButton text={extractImageMarker(getTextContent(m.content)).cleanText} isBangla={true} />
+                              {!m.imagePending && (
+                                <button
+                                  onClick={() => {
+                                    const p = m.imagePrompt || extractImageMarker(getTextContent(m.content)).prompt || getTextContent(m.content).slice(0, 200);
+                                    requestImage(i, p);
+                                  }}
+                                  className="p-1 rounded-md hover:bg-purple-50 text-purple-500 hover:text-purple-700 transition-colors flex items-center gap-1"
+                                  title={m.imageUrl ? "আরেকটা ছবি আঁকো" : "ছবি এঁকে দাও"}
+                                >
+                                  <ImagePlus className="w-3 h-3" />
+                                  <span className="text-[10px]">{m.imageUrl ? "আরেকটা" : "ছবি আঁকো"}</span>
+                                </button>
+                              )}
                             </>
                           ) : (
                             <>
