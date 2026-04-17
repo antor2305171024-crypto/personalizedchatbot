@@ -476,13 +476,20 @@ const Chat = () => {
         onDone: () => {
           setIsLoading(false);
           if (assistantSoFar) {
-            const { cleanText, prompt: imgPrompt } = extractImageMarker(assistantSoFar);
+            // Order: image marker extracted from end first, then source marker from remainder
+            const { cleanText: noImg, prompt: imgPrompt } = extractImageMarker(assistantSoFar);
+            const { cleanText, source } = extractSourceMarker(noImg);
 
             setMessages((prev) => {
               const out = [...prev];
               const lastIdx = out.length - 1;
               if (out[lastIdx]?.role === "assistant") {
-                out[lastIdx] = { ...out[lastIdx], content: cleanText, imagePrompt: imgPrompt ?? undefined };
+                out[lastIdx] = {
+                  ...out[lastIdx],
+                  content: cleanText,
+                  imagePrompt: imgPrompt ?? undefined,
+                  source: source ?? undefined,
+                };
               }
               return out;
             });
