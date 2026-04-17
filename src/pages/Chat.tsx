@@ -860,6 +860,9 @@ const Chat = () => {
                     {/* Action buttons */}
                     <div className={`flex gap-1 mt-1 opacity-0 group-hover:opacity-100 transition-opacity ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
                       <CopyButton text={textContent} />
+                      {msg.role === "assistant" && (
+                        <SpeakButton text={textContent} isBangla={isBangla} />
+                      )}
                       {msg.role === "user" && (
                         <button
                           onClick={() => { setInput(textContent); }}
