@@ -268,6 +268,52 @@ const Index = () => {
     }
   };
 
+  const requestDetailed = async (msgIndex: number) => {
+    let priorMessages: Msg[] = [];
+    setMessages((prev) => {
+      priorMessages = prev.slice(0, msgIndex + 1).map((m) => ({ role: m.role, content: m.content }));
+      return prev.map((m, i) =>
+        i === msgIndex ? { ...m, detailedLoading: true, detailedError: undefined, detailed: "" } : m
+      );
+    });
+
+    let detailedSoFar = "";
+    try {
+      await streamChat({
+        messages: [
+          ...priorMessages,
+          { role: "user", content: "এই উত্তরটা আরও বিস্তারিত করে বুঝিয়ে বলো — উদাহরণ, ধাপে ধাপে ব্যাখ্যা সহ।" },
+        ],
+        subject: "all",
+        mode: "detailed",
+        onDelta: (chunk) => {
+          detailedSoFar += chunk;
+          setMessages((prev) => prev.map((m, i) => (i === msgIndex ? { ...m, detailed: detailedSoFar } : m)));
+        },
+        onDone: () => {
+          const { cleanText: noImg } = extractImageMarker(detailedSoFar);
+          const { cleanText } = extractSourceMarker(noImg);
+          setMessages((prev) =>
+            prev.map((m, i) =>
+              i === msgIndex ? { ...m, detailed: cleanRenderedText(cleanText), detailedLoading: false } : m
+            )
+          );
+        },
+        onError: (e) => {
+          setMessages((prev) =>
+            prev.map((m, i) => (i === msgIndex ? { ...m, detailedLoading: false, detailedError: e } : m))
+          );
+        },
+      });
+    } catch {
+      setMessages((prev) =>
+        prev.map((m, i) =>
+          i === msgIndex ? { ...m, detailedLoading: false, detailedError: "Network error" } : m
+        )
+      );
+    }
+  };
+
   const sendMessage = async () => {
     const text = input.trim();
     if (!text && !attachedImage) return;
