@@ -855,10 +855,10 @@ const Chat = () => {
                             </a>
                           )}
                           {/* Source badge */}
-                          {msg.source && (
+                          {displaySource && (
                             <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-[11px] font-body">
                               <span>📖</span>
-                              <span className="font-medium">{msg.source}</span>
+                              <span className="font-medium">{displaySource}</span>
                             </div>
                           )}
                           {/* Bistarito Bolun (Tell me more) */}
