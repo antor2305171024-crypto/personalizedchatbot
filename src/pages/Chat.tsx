@@ -315,6 +315,64 @@ const Chat = () => {
     }
   }, [sessionId, subject]);
 
+  // Helper: ask AI for a detailed expansion of an existing short answer
+  const requestDetailed = useCallback(async (msgIndex: number) => {
+    let priorMessages: Msg[] = [];
+    setMessages((prev) => {
+      priorMessages = prev.slice(0, msgIndex + 1).map((m) => ({
+        role: m.role,
+        content: m.content,
+      }));
+      return prev.map((m, i) =>
+        i === msgIndex ? { ...m, detailedLoading: true, detailedError: undefined, detailed: "" } : m
+      );
+    });
+
+    const followUp: Msg = {
+      role: "user",
+      content: isBangla
+        ? "এই উত্তরটা আরও বিস্তারিত করে বুঝিয়ে বলো — উদাহরণ, ধাপে ধাপে ব্যাখ্যা সহ।"
+        : "Please explain this answer in more detail — with examples and step-by-step breakdown.",
+    };
+
+    let detailedSoFar = "";
+    try {
+      await streamChat({
+        messages: [...priorMessages, followUp],
+        subject,
+        mode: "detailed",
+        onDelta: (chunk) => {
+          detailedSoFar += chunk;
+          setMessages((prev) =>
+            prev.map((m, i) => (i === msgIndex ? { ...m, detailed: detailedSoFar } : m))
+          );
+        },
+        onDone: () => {
+          const { cleanText: noImg } = extractImageMarker(detailedSoFar);
+          const { cleanText } = extractSourceMarker(noImg);
+          setMessages((prev) =>
+            prev.map((m, i) =>
+              i === msgIndex ? { ...m, detailed: cleanText, detailedLoading: false } : m
+            )
+          );
+        },
+        onError: (e) => {
+          setMessages((prev) =>
+            prev.map((m, i) =>
+              i === msgIndex ? { ...m, detailedLoading: false, detailedError: e } : m
+            )
+          );
+        },
+      });
+    } catch {
+      setMessages((prev) =>
+        prev.map((m, i) =>
+          i === msgIndex ? { ...m, detailedLoading: false, detailedError: "Network error" } : m
+        )
+      );
+    }
+  }, [subject, isBangla]);
+
   useEffect(() => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
