@@ -939,11 +939,11 @@ const Chat = () => {
                             const p = msg.imagePrompt || textContent.slice(0, 200);
                             requestImage(i, p);
                           }}
-                          className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
+                          className="p-1.5 rounded-full bg-kid-cyan/10 hover:bg-kid-cyan/20 border border-kid-cyan/30 text-kid-cyan transition-colors flex items-center gap-1"
                           title={isBangla ? (msg.imageUrl ? "আরেকটা ছবি আঁকো" : "ছবি এঁকে দাও") : (msg.imageUrl ? "Draw another" : "Draw image")}
                         >
                           <ImagePlus className="w-3.5 h-3.5" />
-                          <span className="text-[10px] font-body">
+                          <span className="text-[10px] font-body font-semibold">
                             {isBangla ? (msg.imageUrl ? "আরেকটা" : "ছবি আঁকো") : (msg.imageUrl ? "Another" : "Draw")}
                           </span>
                         </button>
