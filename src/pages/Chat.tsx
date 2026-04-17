@@ -265,11 +265,43 @@ const Chat = () => {
     loadAllSessions();
   }, [subject, version, loadAllSessions]);
 
-  const saveMessage = useCallback(async (role: string, content: string) => {
+  const saveMessage = useCallback(async (role: string, content: string, imageUrl?: string | null) => {
     if (!sessionId) return;
-    await supabase.from("chat_messages").insert({ session_id: sessionId, role, content });
+    await supabase.from("chat_messages").insert({ session_id: sessionId, role, content, image_url: imageUrl ?? null });
     await supabase.from("chat_sessions").update({ updated_at: new Date().toISOString() }).eq("id", sessionId);
   }, [sessionId]);
+
+  // Helper: call generate-image edge function and update the assistant message
+  const requestImage = useCallback(async (msgIndex: number, prompt: string) => {
+    setMessages((prev) => prev.map((m, i) => i === msgIndex ? { ...m, imagePending: true, imagePrompt: prompt } : m));
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-image", {
+        body: { prompt, sessionId, subject },
+      });
+      if (error) throw error;
+      const url = (data as { imageUrl?: string; error?: string })?.imageUrl;
+      if (!url) throw new Error((data as { error?: string })?.error || "No image URL");
+
+      setMessages((prev) => prev.map((m, i) => i === msgIndex ? { ...m, imageUrl: url, imagePending: false } : m));
+
+      // Persist image_url against the latest assistant DB row in this session
+      if (sessionId) {
+        const { data: rows } = await supabase
+          .from("chat_messages")
+          .select("id")
+          .eq("session_id", sessionId)
+          .eq("role", "assistant")
+          .order("created_at", { ascending: false })
+          .limit(1);
+        if (rows && rows[0]) {
+          await supabase.from("chat_messages").update({ image_url: url }).eq("id", rows[0].id);
+        }
+      }
+    } catch (e) {
+      console.error("Image generation failed:", e);
+      setMessages((prev) => prev.map((m, i) => i === msgIndex ? { ...m, imagePending: false } : m));
+    }
+  }, [sessionId, subject]);
 
   useEffect(() => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
