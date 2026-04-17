@@ -6,8 +6,14 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
-// Sarah - realistic friendly female voice, great for kids
-const DEFAULT_VOICE_ID = "EXAVITQu4vr4xnSDxMaL";
+// Detect Bangla script in text
+function hasBangla(text: string): boolean {
+  return /[\u0980-\u09FF]/.test(text);
+}
+
+// Voices: Sarah for English, Matilda for Bangla (handles Indic scripts more naturally in multilingual_v2)
+const VOICE_ENGLISH = "EXAVITQu4vr4xnSDxMaL"; // Sarah
+const VOICE_BANGLA = "XrExE9yKIg1WjnnlVkGX";  // Matilda - softer, clearer Bangla pronunciation
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -25,9 +31,10 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const text = typeof body?.text === "string" ? body.text.trim() : "";
+    const isBanglaText = hasBangla(text);
     const voiceId = typeof body?.voiceId === "string" && body.voiceId
       ? body.voiceId
-      : DEFAULT_VOICE_ID;
+      : (isBanglaText ? VOICE_BANGLA : VOICE_ENGLISH);
 
     if (!text) {
       return new Response(
@@ -49,14 +56,25 @@ Deno.serve(async (req) => {
         },
         body: JSON.stringify({
           text: safeText,
+          // v2 multilingual gives best Bangla pronunciation quality
           model_id: "eleven_multilingual_v2",
-          voice_settings: {
-            stability: 0.55,
-            similarity_boost: 0.8,
-            style: 0.35,
-            use_speaker_boost: true,
-            speed: 0.95,
-          },
+          // For Bangla: high stability + low style = clearer, less "accented English" sound
+          // For English: a bit more expressive
+          voice_settings: isBanglaText
+            ? {
+                stability: 0.85,
+                similarity_boost: 0.9,
+                style: 0.0,
+                use_speaker_boost: true,
+                speed: 0.88,
+              }
+            : {
+                stability: 0.55,
+                similarity_boost: 0.8,
+                style: 0.35,
+                use_speaker_boost: true,
+                speed: 0.95,
+              },
         }),
       }
     );
