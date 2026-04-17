@@ -17,14 +17,33 @@ type Msg = {
   imageUrl?: string;
   imagePending?: boolean;
   imagePrompt?: string;
+  source?: string;
+  detailed?: string;
+  detailedLoading?: boolean;
+  detailedError?: string;
 };
 
 const IMAGE_MARKER_RE = /\[GENERATE_IMAGE:\s*([^\]]+)\]\s*$/i;
+const SOURCE_MARKER_RE = /\[SOURCE:\s*([^\]]+)\]/i;
 
 function extractImageMarker(text: string): { cleanText: string; prompt: string | null } {
   const m = text.match(IMAGE_MARKER_RE);
   if (!m) return { cleanText: text, prompt: null };
   return { cleanText: text.replace(IMAGE_MARKER_RE, "").trimEnd(), prompt: m[1].trim() };
+}
+
+function extractSourceMarker(text: string): { cleanText: string; source: string | null } {
+  const m = text.match(SOURCE_MARKER_RE);
+  if (!m) return { cleanText: text, source: null };
+  return { cleanText: text.replace(SOURCE_MARKER_RE, "").trim(), source: m[1].trim() };
+}
+
+function cleanRenderedText(text: string): string {
+  return text
+    .replace(/\[SOURCE:[^\]]*\]/gi, "")
+    .replace(/\[GENERATE_IMAGE:[^\]]*\]/gi, "")
+    .replace(/^\s*(সংক্ষিপ্ত\s*(উত্তর)?\s*মোড|short\s*(answer)?\s*mode|বিস্তারিত\s*মোড|detailed\s*mode)\s*:?\s*\n+/i, "")
+    .trim();
 }
 
 function getTextContent(content: MessageContent): string {
@@ -36,6 +55,69 @@ function getImageUrl(content: MessageContent): string | null {
   if (typeof content === "string") return null;
   const img = content.find((p) => p.type === "image_url") as any;
   return img?.image_url?.url || null;
+}
+
+async function streamChat({
+  messages,
+  subject,
+  mode,
+  onDelta,
+  onDone,
+  onError,
+}: {
+  messages: Msg[];
+  subject: string;
+  mode?: "detailed";
+  onDelta: (t: string) => void;
+  onDone: () => void;
+  onError: (e: string) => void;
+}) {
+  const resp = await fetch(CHAT_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+    },
+    body: JSON.stringify({ messages, subject, mode }),
+  });
+
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({ error: "Network error" }));
+    onError(err.error || "Something went wrong");
+    return;
+  }
+  if (!resp.body) {
+    onError("No response");
+    return;
+  }
+
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    let idx: number;
+    while ((idx = buf.indexOf("\n")) !== -1) {
+      let line = buf.slice(0, idx);
+      buf = buf.slice(idx + 1);
+      if (line.endsWith("\r")) line = line.slice(0, -1);
+      if (!line.startsWith("data: ")) continue;
+      const json = line.slice(6).trim();
+      if (json === "[DONE]") {
+        onDone();
+        return;
+      }
+      try {
+        const c = JSON.parse(json).choices?.[0]?.delta?.content;
+        if (c) onDelta(c);
+      } catch {}
+    }
+  }
+
+  onDone();
 }
 
 function fileToBase64(file: File): Promise<string> {
