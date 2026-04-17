@@ -1,16 +1,31 @@
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
-import { BookOpen, Sparkles, Send, Loader2, Bot, X, GraduationCap, Paperclip, FileText, Copy, Check, Pencil, Image as ImageIcon } from "lucide-react";
+import { BookOpen, Sparkles, Send, Loader2, Bot, X, GraduationCap, Paperclip, FileText, Copy, Check, Pencil, Image as ImageIcon, ImagePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ReactMarkdown from "react-markdown";
 import kidsSchool from "@/assets/kids-school.png";
 import { SpeakButton } from "@/components/SpeakButton";
+import { supabase } from "@/integrations/supabase/client";
 
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat`;
 
 type MessageContent = string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
-type Msg = { role: "user" | "assistant"; content: MessageContent };
+type Msg = {
+  role: "user" | "assistant";
+  content: MessageContent;
+  imageUrl?: string;
+  imagePending?: boolean;
+  imagePrompt?: string;
+};
+
+const IMAGE_MARKER_RE = /\[GENERATE_IMAGE:\s*([^\]]+)\]\s*$/i;
+
+function extractImageMarker(text: string): { cleanText: string; prompt: string | null } {
+  const m = text.match(IMAGE_MARKER_RE);
+  if (!m) return { cleanText: text, prompt: null };
+  return { cleanText: text.replace(IMAGE_MARKER_RE, "").trimEnd(), prompt: m[1].trim() };
+}
 
 function getTextContent(content: MessageContent): string {
   if (typeof content === "string") return content;
@@ -155,6 +170,22 @@ const Index = () => {
     }
   };
 
+  const requestImage = async (msgIndex: number, prompt: string) => {
+    setMessages((prev) => prev.map((m, i) => (i === msgIndex ? { ...m, imagePending: true, imagePrompt: prompt } : m)));
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-image", {
+        body: { prompt, subject: "all" },
+      });
+      if (error) throw error;
+      const url = (data as { imageUrl?: string; error?: string })?.imageUrl;
+      if (!url) throw new Error((data as { error?: string })?.error || "No image URL");
+      setMessages((prev) => prev.map((m, i) => (i === msgIndex ? { ...m, imageUrl: url, imagePending: false } : m)));
+    } catch (e) {
+      console.error("Image generation failed:", e);
+      setMessages((prev) => prev.map((m, i) => (i === msgIndex ? { ...m, imagePending: false } : m)));
+    }
+  };
+
   const sendMessage = async () => {
     const text = input.trim();
     if (!text && !attachedImage) return;
@@ -224,6 +255,29 @@ const Index = () => {
             const c = JSON.parse(json).choices?.[0]?.delta?.content;
             if (c) upsert(c);
           } catch {}
+        }
+      }
+
+      // Stream done — extract image marker and trigger generation
+      if (assistantSoFar) {
+        const { cleanText, prompt: imgPrompt } = extractImageMarker(assistantSoFar);
+        if (imgPrompt) {
+          setMessages((prev) => {
+            const out = [...prev];
+            const lastIdx = out.length - 1;
+            if (out[lastIdx]?.role === "assistant") {
+              out[lastIdx] = { ...out[lastIdx], content: cleanText, imagePrompt: imgPrompt };
+            }
+            return out;
+          });
+          // Fire image generation
+          setMessages((prev) => {
+            const lastIdx = prev.length - 1;
+            if (prev[lastIdx]?.role === "assistant") {
+              requestImage(lastIdx, imgPrompt);
+            }
+            return prev;
+          });
         }
       }
     } catch {
@@ -493,17 +547,34 @@ const Index = () => {
                           style={m.role === "user" ? { background: "linear-gradient(135deg, #667eea, #764ba2)" } : undefined}
                         >
                           {m.role === "assistant" ? (
-                            <ReactMarkdown
-                              components={{
-                                p: ({ children }) => <p className="mb-1 last:mb-0">{children}</p>,
-                                strong: ({ children }) => <strong className="font-bold text-purple-700">{children}</strong>,
-                                ul: ({ children }) => <ul className="list-disc pl-4 mb-1">{children}</ul>,
-                                ol: ({ children }) => <ol className="list-decimal pl-4 mb-1">{children}</ol>,
-                                li: ({ children }) => <li className="mb-0.5">{children}</li>,
-                              }}
-                            >
-                              {getTextContent(m.content)}
-                            </ReactMarkdown>
+                            <>
+                              <ReactMarkdown
+                                components={{
+                                  p: ({ children }) => <p className="mb-1 last:mb-0">{children}</p>,
+                                  strong: ({ children }) => <strong className="font-bold text-purple-700">{children}</strong>,
+                                  ul: ({ children }) => <ul className="list-disc pl-4 mb-1">{children}</ul>,
+                                  ol: ({ children }) => <ol className="list-decimal pl-4 mb-1">{children}</ol>,
+                                  li: ({ children }) => <li className="mb-0.5">{children}</li>,
+                                }}
+                              >
+                                {extractImageMarker(getTextContent(m.content)).cleanText}
+                              </ReactMarkdown>
+                              {m.imagePending && (
+                                <div className="mt-2 flex items-center gap-2 text-xs text-purple-600">
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  <span>ছবি আঁকছি... 🎨</span>
+                                </div>
+                              )}
+                              {m.imageUrl && !m.imagePending && (
+                                <a href={m.imageUrl} target="_blank" rel="noopener noreferrer" className="block mt-2">
+                                  <img
+                                    src={m.imageUrl}
+                                    alt="AI illustration"
+                                    className="max-w-full rounded-lg border border-purple-200 shadow-sm hover:shadow-md transition-shadow"
+                                  />
+                                </a>
+                              )}
+                            </>
                           ) : (
                             <>
                               {getImageUrl(m.content) && (
@@ -516,8 +587,21 @@ const Index = () => {
                         <div className={`flex gap-1 mt-0.5 transition-opacity ${m.role === "user" ? "justify-end" : "justify-start"}`}>
                           {m.role === "assistant" ? (
                             <>
-                              <CopyButton text={getTextContent(m.content)} />
-                              <SpeakButton text={getTextContent(m.content)} isBangla={true} />
+                              <CopyButton text={extractImageMarker(getTextContent(m.content)).cleanText} />
+                              <SpeakButton text={extractImageMarker(getTextContent(m.content)).cleanText} isBangla={true} />
+                              {!m.imagePending && (
+                                <button
+                                  onClick={() => {
+                                    const p = m.imagePrompt || extractImageMarker(getTextContent(m.content)).prompt || getTextContent(m.content).slice(0, 200);
+                                    requestImage(i, p);
+                                  }}
+                                  className="p-1 rounded-md hover:bg-purple-50 text-purple-500 hover:text-purple-700 transition-colors flex items-center gap-1"
+                                  title={m.imageUrl ? "আরেকটা ছবি আঁকো" : "ছবি এঁকে দাও"}
+                                >
+                                  <ImagePlus className="w-3 h-3" />
+                                  <span className="text-[10px]">{m.imageUrl ? "আরেকটা" : "ছবি আঁকো"}</span>
+                                </button>
+                              )}
                             </>
                           ) : (
                             <>
