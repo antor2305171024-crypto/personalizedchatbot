@@ -1172,6 +1172,7 @@ SOURCE VALIDATION RULES:
           { role: "system", content: systemPrompt },
           ...messages,
         ],
+        max_tokens: 4096,
         stream: hasDirectTextbookReference,
       }),
     });
