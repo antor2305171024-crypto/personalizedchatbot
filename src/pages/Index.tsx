@@ -170,6 +170,22 @@ const Index = () => {
     }
   };
 
+  const requestImage = async (msgIndex: number, prompt: string) => {
+    setMessages((prev) => prev.map((m, i) => (i === msgIndex ? { ...m, imagePending: true, imagePrompt: prompt } : m)));
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-image", {
+        body: { prompt, subject: "all" },
+      });
+      if (error) throw error;
+      const url = (data as { imageUrl?: string; error?: string })?.imageUrl;
+      if (!url) throw new Error((data as { error?: string })?.error || "No image URL");
+      setMessages((prev) => prev.map((m, i) => (i === msgIndex ? { ...m, imageUrl: url, imagePending: false } : m)));
+    } catch (e) {
+      console.error("Image generation failed:", e);
+      setMessages((prev) => prev.map((m, i) => (i === msgIndex ? { ...m, imagePending: false } : m)));
+    }
+  };
+
   const sendMessage = async () => {
     const text = input.trim();
     if (!text && !attachedImage) return;
@@ -239,6 +255,29 @@ const Index = () => {
             const c = JSON.parse(json).choices?.[0]?.delta?.content;
             if (c) upsert(c);
           } catch {}
+        }
+      }
+
+      // Stream done — extract image marker and trigger generation
+      if (assistantSoFar) {
+        const { cleanText, prompt: imgPrompt } = extractImageMarker(assistantSoFar);
+        if (imgPrompt) {
+          setMessages((prev) => {
+            const out = [...prev];
+            const lastIdx = out.length - 1;
+            if (out[lastIdx]?.role === "assistant") {
+              out[lastIdx] = { ...out[lastIdx], content: cleanText, imagePrompt: imgPrompt };
+            }
+            return out;
+          });
+          // Fire image generation
+          setMessages((prev) => {
+            const lastIdx = prev.length - 1;
+            if (prev[lastIdx]?.role === "assistant") {
+              requestImage(lastIdx, imgPrompt);
+            }
+            return prev;
+          });
         }
       }
     } catch {
