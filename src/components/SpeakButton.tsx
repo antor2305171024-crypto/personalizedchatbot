@@ -122,19 +122,45 @@ export const SpeakButton = ({
     utter.volume = 1;
 
     const assign = () => {
-      const voice = pickVoice(synth.getVoices(), lang);
-      if (voice) utter.voice = voice;
+      const allVoices = synth.getVoices();
+      const { voice, matchedLang } = pickVoice(allVoices, lang);
+      if (voice) {
+        utter.voice = voice;
+        // If we couldn't find a matching language voice, override locale to the fallback voice's lang
+        if (!matchedLang) utter.lang = voice.lang;
+      }
+      console.log("[SpeakButton]", {
+        requestedLang: lang,
+        chosenVoice: voice?.name,
+        chosenVoiceLang: voice?.lang,
+        matchedLang,
+        totalVoices: allVoices.length,
+      });
       utter.onend = () => {
         setIsPlaying(false);
         utterRef.current = null;
       };
-      utter.onerror = () => {
+      utter.onerror = (e) => {
+        console.error("[SpeakButton] error:", e);
         setIsPlaying(false);
         utterRef.current = null;
       };
       utterRef.current = utter;
       setIsPlaying(true);
       synth.speak(utter);
+
+      // Show one-time hint if no Bangla voice was found and Bangla was requested
+      if (lang === "bn-BD" && !matchedLang) {
+        const seen = sessionStorage.getItem("bn_voice_warned");
+        if (!seen) {
+          sessionStorage.setItem("bn_voice_warned", "1");
+          setTimeout(() => {
+            alert(
+              "আপনার device এ Bangla voice নেই। ইংরেজি accent এ পড়া হচ্ছে।\n\nবাংলা voice পেতে:\n• Android: Settings → Language → Add Bangla\n• Windows: Settings → Time & Language → Speech → Add Bangla\n• iPhone: Settings → Accessibility → Spoken Content → Voices → বাংলা"
+            );
+          }, 100);
+        }
+      }
     };
 
     if (synth.getVoices().length === 0) {
