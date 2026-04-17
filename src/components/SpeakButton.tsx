@@ -146,7 +146,7 @@ export const SpeakButton = ({
       {isPlaying ? (
         <VolumeX className={cn(iconSize, "text-kid-cyan animate-wiggle", iconClassName)} />
       ) : (
-        <Volume2 className={cn(iconSize, "text-kid-cyan animate-wiggle", iconClassName)} />
+        <Volume2 className={cn(iconSize, "text-kid-cyan", iconClassName)} />
       )}
       {showLabel && (
         <span className="text-[10px] font-body font-bold text-kid-cyan">
