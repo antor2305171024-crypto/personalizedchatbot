@@ -1044,7 +1044,6 @@ serve(async (req) => {
     // ============================================
 
     let hasDirectTextbookReference = false;
-    let hasDirectTextbookReference = false;
     let fallbackInstructionAdded = false;
     const addFallbackInstruction = () => {
       if (fallbackInstructionAdded) return;
