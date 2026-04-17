@@ -380,12 +380,16 @@ const Chat = () => {
 
     const { data: msgs } = await supabase
       .from("chat_messages")
-      .select("role, content")
+      .select("role, content, image_url")
       .eq("session_id", sid)
       .order("created_at", { ascending: true });
 
     if (msgs && msgs.length > 0) {
-      setMessages(msgs.map((m) => ({ role: m.role as "user" | "assistant", content: m.content })));
+      setMessages(msgs.map((m) => {
+        const base: Msg = { role: m.role as "user" | "assistant", content: m.content };
+        if (m.role === "assistant" && m.image_url) base.imageUrl = m.image_url as string;
+        return base;
+      }));
     }
     setIsRestoringHistory(false);
   };
