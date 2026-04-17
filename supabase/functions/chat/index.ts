@@ -1074,13 +1074,13 @@ serve(async (req) => {
 
 SOURCE VALIDATION RULES:
 - If textbook reference is attached below, it means the system found a direct answer or a close topical match in the uploaded books.
-- In that case, you MUST use the reference and mention the book page/lesson labels that are present.
-- If the reference covers only part of the topic, finish the answer with your own correct Class 3 explanation.
+- In that case, you MUST use the reference and mention the book page/lesson labels that are present (in SHORT mode, via the [SOURCE: ...] marker at the end).
+- If the reference covers only part of the topic, briefly cover the rest from your own correct Class 3 knowledge.
 - Only mention a page number when you see [বইয়ের পৃষ্ঠা: X].
 - Only mention a lesson when you see [পাঠ: X]. If that label is missing, do not guess any lesson.
-- If NO textbook reference is attached below, you MUST start your answer with: "তৃতীয় শ্রেণির বইতে এই প্রশ্নের সরাসরি উত্তর পাওয়া যায়নি, তবে আমি তোমাকে সহজ করে বুঝিয়ে বলছি —" then give the correct answer.
-- NEVER say "গণিত বইয়ে নেই" or "বাংলা বইয়ে নেই" — just use the generic phrase above.
-- NEVER give a half answer; always finish the topic properly.`;
+- If NO textbook reference is attached, just answer simply (in SHORT mode: 2-4 sentences, no book mention, no SOURCE marker).
+- NEVER say "গণিত বইয়ে নেই" or "বাংলা বইয়ে নেই".
+- In DETAILED mode, give a thorough explanation. In SHORT mode, stay strictly to-the-point.`;
 
     const lastUserMsg = [...messages].reverse().find((m: any) => m.role === "user");
     if (lastUserMsg && getAllBookIds(subject).length > 0) {
