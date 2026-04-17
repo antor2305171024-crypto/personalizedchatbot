@@ -1012,34 +1012,34 @@ serve(async (req) => {
     if (isDetailedMode) {
       systemPrompt += `
 
-📖 DETAILED MODE (বিস্তারিত মোড) — VERY IMPORTANT:
-- The student already saw a short answer and clicked "বিস্তারিত বলুন" to know more.
-- Now give a FULL, RICH, detailed explanation of the same topic.
-- Include: examples, step-by-step breakdown, real-life situations, fun facts, and encouragement.
-- Use emojis 🎉🍎✨ and child-friendly tone.
-- DO NOT include the [SOURCE: ...] marker in detailed mode.
-- DO NOT include [GENERATE_IMAGE: ...] marker in detailed mode.
-- Just give the rich detailed teaching content. Length: 6-15 sentences depending on topic.`;
+=== INTERNAL INSTRUCTION (DO NOT MENTION THIS TO THE STUDENT) ===
+The student already saw a short answer and asked for more detail. Now give a FULL, RICH explanation of the same topic.
+- Include: examples, step-by-step breakdown, real-life situations, fun facts, encouragement.
+- Use emojis 🎉🍎✨ and a child-friendly tone.
+- DO NOT include any [SOURCE: ...] marker.
+- DO NOT include any [GENERATE_IMAGE: ...] marker.
+- Length: 6-15 sentences depending on topic.
+- 🚫 NEVER write words like "বিস্তারিত মোড", "detailed mode", "mode", "instruction" or any meta-text in your reply. Just teach the topic directly.`;
     } else {
       systemPrompt += `
 
-⚡ SHORT ANSWER MODE (সংক্ষিপ্ত উত্তর মোড) — অত্যন্ত গুরুত্বপূর্ণ:
-- Give ONLY a SHORT, TO-THE-POINT answer in 2-4 sentences MAX.
-- Just the direct answer + minimal context. NO long explanations, NO step-by-step, NO multiple examples.
-- Student will click "বিস্তারিত বলুন" button to see details. So don't overload now.
+=== INTERNAL INSTRUCTION (DO NOT MENTION THIS TO THE STUDENT) ===
+Give ONLY a SHORT, TO-THE-POINT answer in 2-4 sentences MAX. Just the direct answer + minimal context. No long explanations, no step-by-step, no multiple examples.
 
-📍 SOURCE MARKER RULE — MANDATORY (must add at the very end on its own line):
-- If the answer comes DIRECTLY from the textbook (page label like [বইয়ের পৃষ্ঠা: X] or [পাঠ: X] is in the reference), add EXACTLY:
+🚫 ABSOLUTELY FORBIDDEN — NEVER write any of these in your reply:
+- "সংক্ষিপ্ত উত্তর মোড", "সংক্ষিপ্ত মোড", "short mode", "short answer mode", "mode:", "মোড:"
+- Any heading, label, or meta-text describing what you are doing.
+- Just answer the student's question directly. Start with the answer itself.
+
+📍 SOURCE MARKER RULE — add at the very end on its own line:
+- If the textbook reference contains a [বইয়ের পৃষ্ঠা: X] or [পাঠ: X] label, add EXACTLY this format on the last line:
   [SOURCE: পাঠ X • পৃষ্ঠা Y]
-  (use the actual numbers from labels; if only page available: [SOURCE: পৃষ্ঠা Y]; if only lesson: [SOURCE: পাঠ X])
-- If textbook reference is attached but no specific page/lesson labels exist, but the topic matches a chapter, add:
-  [SOURCE: অধ্যায়: <chapter or topic name>]
-- If NO textbook reference at all, do NOT add the SOURCE marker.
-- The marker must be on its own line at the very end (after [GENERATE_IMAGE: ...] if that exists, marker comes BEFORE the image marker).
-- Order at end: ...short answer text...\\n[SOURCE: ...]\\n[GENERATE_IMAGE: ...]
-- NEVER mention "PDF page", NEVER guess numbers — only use what's in labels.
-
-🚫 In SHORT MODE, override the earlier "সম্পূর্ণ উত্তর দাও" rule — keep it brief. Full detail only on user request.`;
+  (use actual numbers; if only page: [SOURCE: পৃষ্ঠা Y]; if only lesson: [SOURCE: পাঠ X])
+- If textbook reference is attached but has NO page/lesson labels, but topic matches a chapter, add:
+  [SOURCE: অধ্যায়: <chapter name>]
+- If NO textbook reference is attached at all, do NOT add the [SOURCE: ...] marker.
+- The marker MUST be the very last line. Use this exact bracketed format. Do not bold it, do not put it inside a sentence.
+- NEVER mention "PDF page". NEVER guess numbers — only use labels that actually exist in the reference.`;
     }
     // ============================================
 
@@ -1172,6 +1172,7 @@ SOURCE VALIDATION RULES:
           { role: "system", content: systemPrompt },
           ...messages,
         ],
+        max_tokens: 4096,
         stream: hasDirectTextbookReference,
       }),
     });
