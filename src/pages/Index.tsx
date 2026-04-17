@@ -788,11 +788,11 @@ const Index = () => {
                                       const p = m.imagePrompt || extractImageMarker(rawText).prompt || textContent.slice(0, 200);
                                       requestImage(i, p);
                                     }}
-                                    className="p-1 rounded-md hover:bg-purple-50 text-purple-500 hover:text-purple-700 transition-colors flex items-center gap-1"
+                                    className="p-1.5 rounded-full bg-kid-cyan/10 hover:bg-kid-cyan/20 border border-kid-cyan/30 text-kid-cyan transition-colors flex items-center gap-1"
                                     title={m.imageUrl ? "আরেকটা ছবি আঁকো" : "ছবি এঁকে দাও"}
                                   >
                                     <ImagePlus className="w-3 h-3" />
-                                    <span className="text-[10px]">{m.imageUrl ? "আরেকটা" : "ছবি আঁকো"}</span>
+                                    <span className="text-[10px] font-semibold">{m.imageUrl ? "আরেকটা" : "ছবি আঁকো"}</span>
                                   </button>
                                 )}
                               </>
