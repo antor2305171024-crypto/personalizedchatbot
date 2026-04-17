@@ -120,6 +120,10 @@ export default {
           "0%": { transform: "translateY(30px)", opacity: "0" },
           "100%": { transform: "translateY(0)", opacity: "1" },
         },
+        "fade-pulse": {
+          "0%, 100%": { opacity: "1" },
+          "50%": { opacity: "0.45" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
@@ -131,6 +135,7 @@ export default {
         "wave-hand": "wave-hand 2.5s infinite",
         "pop-in": "pop-in 0.5s ease-out forwards",
         "slide-up-fade": "slide-up-fade 0.6s ease-out forwards",
+        "fade-pulse": "fade-pulse 2.2s ease-in-out infinite",
       },
     },
   },
