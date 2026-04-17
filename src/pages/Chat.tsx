@@ -63,6 +63,83 @@ const CopyButton = ({ text }: { text: string }) => {
   );
 };
 
+// Strip markdown / emoji-heavy chars so TTS reads cleanly
+function cleanForSpeech(text: string): string {
+  return text
+    .replace(/```[\s\S]*?```/g, " ")           // code blocks
+    .replace(/`([^`]+)`/g, "$1")                // inline code
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")       // images
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")    // links
+    .replace(/[*_~#>]+/g, " ")                   // md symbols
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const SpeakButton = ({ text, isBangla }: { text: string; isBangla: boolean }) => {
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const stop = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.src = "";
+      audioRef.current = null;
+    }
+    setIsPlaying(false);
+  };
+
+  useEffect(() => () => stop(), []);
+
+  const handleSpeak = async () => {
+    if (isPlaying) { stop(); return; }
+    const cleaned = cleanForSpeech(text);
+    if (!cleaned) return;
+
+    setIsLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("text-to-speech", {
+        body: { text: cleaned },
+      });
+      if (error) throw error;
+      const audioContent = (data as { audioContent?: string; error?: string })?.audioContent;
+      if (!audioContent) throw new Error((data as { error?: string })?.error || "No audio");
+
+      const audio = new Audio(`data:audio/mpeg;base64,${audioContent}`);
+      audioRef.current = audio;
+      audio.onended = () => { setIsPlaying(false); audioRef.current = null; };
+      audio.onerror = () => { setIsPlaying(false); audioRef.current = null; };
+      setIsPlaying(true);
+      await audio.play();
+    } catch (e) {
+      console.error("TTS failed:", e);
+      alert(isBangla ? "শব্দ চালু করতে সমস্যা হয়েছে" : "Could not play audio");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <button
+      onClick={handleSpeak}
+      disabled={isLoading}
+      className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-primary transition-colors flex items-center gap-1 disabled:opacity-50"
+      title={isPlaying ? (isBangla ? "থামাও" : "Stop") : (isBangla ? "শুনো" : "Listen")}
+    >
+      {isLoading ? (
+        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+      ) : isPlaying ? (
+        <VolumeX className="w-3.5 h-3.5 text-primary" />
+      ) : (
+        <Volume2 className="w-3.5 h-3.5" />
+      )}
+      <span className="text-[10px] font-body">
+        {isPlaying ? (isBangla ? "থামাও" : "Stop") : (isBangla ? "শুনো" : "Listen")}
+      </span>
+    </button>
+  );
+};
+
 function getDeviceId(): string {
   let id = localStorage.getItem("device_id");
   if (!id) {
