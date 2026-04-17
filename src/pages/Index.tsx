@@ -1,16 +1,31 @@
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
-import { BookOpen, Sparkles, Send, Loader2, Bot, X, GraduationCap, Paperclip, FileText, Copy, Check, Pencil, Image as ImageIcon } from "lucide-react";
+import { BookOpen, Sparkles, Send, Loader2, Bot, X, GraduationCap, Paperclip, FileText, Copy, Check, Pencil, Image as ImageIcon, ImagePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ReactMarkdown from "react-markdown";
 import kidsSchool from "@/assets/kids-school.png";
 import { SpeakButton } from "@/components/SpeakButton";
+import { supabase } from "@/integrations/supabase/client";
 
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat`;
 
 type MessageContent = string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
-type Msg = { role: "user" | "assistant"; content: MessageContent };
+type Msg = {
+  role: "user" | "assistant";
+  content: MessageContent;
+  imageUrl?: string;
+  imagePending?: boolean;
+  imagePrompt?: string;
+};
+
+const IMAGE_MARKER_RE = /\[GENERATE_IMAGE:\s*([^\]]+)\]\s*$/i;
+
+function extractImageMarker(text: string): { cleanText: string; prompt: string | null } {
+  const m = text.match(IMAGE_MARKER_RE);
+  if (!m) return { cleanText: text, prompt: null };
+  return { cleanText: text.replace(IMAGE_MARKER_RE, "").trimEnd(), prompt: m[1].trim() };
+}
 
 function getTextContent(content: MessageContent): string {
   if (typeof content === "string") return content;
