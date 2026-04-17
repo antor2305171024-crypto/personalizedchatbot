@@ -426,7 +426,7 @@ const Index = () => {
     <div className="h-screen relative overflow-hidden flex flex-col">
       {/* Blurred background image */}
       <div
-        className="absolute inset-0 -z-10 bg-cover bg-center scale-105"
+        className="absolute inset-0 -z-10 bg-contain bg-center bg-no-repeat scale-90 bg-white"
         style={{ backgroundImage: `url(${landingBg})`, filter: "blur(4px) saturate(1.05)" }}
       />
       {/* Soft overlay for readability */}
