@@ -16,14 +16,25 @@ type Msg = {
   imageUrl?: string;        // AI-generated illustration URL (assistant only)
   imagePending?: boolean;   // true while generation in flight
   imagePrompt?: string;     // extracted marker prompt (for manual retry)
+  source?: string;          // parsed [SOURCE: ...] badge text
+  detailed?: string;        // streamed detailed answer when user clicks "বিস্তারিত বলুন"
+  detailedLoading?: boolean;
+  detailedError?: string;
 };
 
 const IMAGE_MARKER_RE = /\[GENERATE_IMAGE:\s*([^\]]+)\]\s*$/i;
+const SOURCE_MARKER_RE = /\[SOURCE:\s*([^\]]+)\]/i;
 
 function extractImageMarker(text: string): { cleanText: string; prompt: string | null } {
   const m = text.match(IMAGE_MARKER_RE);
   if (!m) return { cleanText: text, prompt: null };
   return { cleanText: text.replace(IMAGE_MARKER_RE, "").trimEnd(), prompt: m[1].trim() };
+}
+
+function extractSourceMarker(text: string): { cleanText: string; source: string | null } {
+  const m = text.match(SOURCE_MARKER_RE);
+  if (!m) return { cleanText: text, source: null };
+  return { cleanText: text.replace(SOURCE_MARKER_RE, "").trim(), source: m[1].trim() };
 }
 
 type AttachedFile = {
