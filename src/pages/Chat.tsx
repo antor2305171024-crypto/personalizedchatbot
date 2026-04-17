@@ -464,8 +464,29 @@ const Chat = () => {
         onDone: () => {
           setIsLoading(false);
           if (assistantSoFar) {
-            saveMessage("assistant", assistantSoFar);
+            const { cleanText, prompt: imgPrompt } = extractImageMarker(assistantSoFar);
+
+            setMessages((prev) => {
+              const out = [...prev];
+              const lastIdx = out.length - 1;
+              if (out[lastIdx]?.role === "assistant") {
+                out[lastIdx] = { ...out[lastIdx], content: cleanText, imagePrompt: imgPrompt ?? undefined };
+              }
+              return out;
+            });
+
+            saveMessage("assistant", cleanText);
             loadAllSessions();
+
+            if (imgPrompt) {
+              setMessages((prev) => {
+                const lastIdx = prev.length - 1;
+                if (prev[lastIdx]?.role === "assistant") {
+                  requestImage(lastIdx, imgPrompt);
+                }
+                return prev;
+              });
+            }
           }
         },
         onError: (e) => {
