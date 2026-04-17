@@ -743,8 +743,29 @@ const Chat = () => {
                       }`}
                     >
                       {msg.role === "assistant" ? (
-                        <div className="prose prose-sm max-w-none text-foreground font-body [&_p]:mb-2 [&_ul]:mb-2 [&_ol]:mb-2 [&_li]:mb-1">
-                          <ReactMarkdown>{textContent}</ReactMarkdown>
+                        <div className="space-y-2">
+                          <div className="prose prose-sm max-w-none text-foreground font-body [&_p]:mb-2 [&_ul]:mb-2 [&_ol]:mb-2 [&_li]:mb-1">
+                            <ReactMarkdown>{textContent}</ReactMarkdown>
+                          </div>
+                          {/* AI-generated illustration */}
+                          {msg.imagePending && (
+                            <div className="mt-2 rounded-xl border border-dashed border-border bg-muted/30 px-3 py-4 flex items-center gap-2 text-muted-foreground">
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <span className="text-xs font-body">
+                                {isBangla ? "✨ ছবি আঁকা হচ্ছে..." : "✨ Drawing illustration..."}
+                              </span>
+                            </div>
+                          )}
+                          {msg.imageUrl && !msg.imagePending && (
+                            <a href={msg.imageUrl} target="_blank" rel="noopener noreferrer" className="block mt-2">
+                              <img
+                                src={msg.imageUrl}
+                                alt={isBangla ? "AI আঁকা ছবি" : "AI illustration"}
+                                className="rounded-xl border border-border w-full max-w-md object-contain bg-white hover:opacity-95 transition-opacity"
+                                loading="lazy"
+                              />
+                            </a>
+                          )}
                         </div>
                       ) : (
                         <div>
@@ -769,6 +790,21 @@ const Chat = () => {
                           title="Edit"
                         >
                           <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      {msg.role === "assistant" && !msg.imagePending && (
+                        <button
+                          onClick={() => {
+                            const p = msg.imagePrompt || textContent.slice(0, 200);
+                            requestImage(i, p);
+                          }}
+                          className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
+                          title={isBangla ? (msg.imageUrl ? "আরেকটা ছবি আঁকো" : "ছবি এঁকে দাও") : (msg.imageUrl ? "Draw another" : "Draw image")}
+                        >
+                          <ImagePlus className="w-3.5 h-3.5" />
+                          <span className="text-[10px] font-body">
+                            {isBangla ? (msg.imageUrl ? "আরেকটা" : "ছবি আঁকো") : (msg.imageUrl ? "Another" : "Draw")}
+                          </span>
                         </button>
                       )}
                     </div>
