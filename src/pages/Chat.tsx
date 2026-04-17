@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Send, Loader2, Bot, User, Sparkles, Paperclip, X, FileText, Image as ImageIcon, Menu, Plus, MessageSquare, X as XIcon, MoreVertical, Trash2, Copy, Check, Pencil } from "lucide-react";
+import { ArrowLeft, Send, Loader2, Bot, User, Sparkles, Paperclip, X, FileText, Image as ImageIcon, Menu, Plus, MessageSquare, X as XIcon, MoreVertical, Trash2, Copy, Check, Pencil, ImagePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -9,7 +9,21 @@ import ReactMarkdown from "react-markdown";
 import { supabase } from "@/integrations/supabase/client";
 
 type MessageContent = string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
-type Msg = { role: "user" | "assistant"; content: MessageContent };
+type Msg = {
+  role: "user" | "assistant";
+  content: MessageContent;
+  imageUrl?: string;        // AI-generated illustration URL (assistant only)
+  imagePending?: boolean;   // true while generation in flight
+  imagePrompt?: string;     // extracted marker prompt (for manual retry)
+};
+
+const IMAGE_MARKER_RE = /\[GENERATE_IMAGE:\s*([^\]]+)\]\s*$/i;
+
+function extractImageMarker(text: string): { cleanText: string; prompt: string | null } {
+  const m = text.match(IMAGE_MARKER_RE);
+  if (!m) return { cleanText: text, prompt: null };
+  return { cleanText: text.replace(IMAGE_MARKER_RE, "").trimEnd(), prompt: m[1].trim() };
+}
 
 type AttachedFile = {
   name: string;
