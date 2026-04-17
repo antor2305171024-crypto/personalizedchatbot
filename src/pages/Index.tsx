@@ -426,11 +426,11 @@ const Index = () => {
     <div className="h-screen relative overflow-hidden flex flex-col">
       {/* Blurred background image */}
       <div
-        className="absolute inset-0 -z-10 bg-cover bg-center scale-110"
-        style={{ backgroundImage: `url(${landingBg})`, filter: "blur(14px) saturate(1.05)" }}
+        className="absolute inset-0 -z-10 bg-cover bg-center scale-105"
+        style={{ backgroundImage: `url(${landingBg})`, filter: "blur(4px) saturate(1.05)" }}
       />
       {/* Soft overlay for readability */}
-      <div className="absolute inset-0 -z-10 bg-gradient-to-br from-white/55 via-white/40 to-white/55" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-br from-white/30 via-white/20 to-white/30" />
       {/* Decorative circles */}
       <div className="absolute top-[-100px] left-[-100px] w-[300px] h-[300px] rounded-full opacity-30" style={{ background: "radial-gradient(circle, #c4b5fd, transparent)" }} />
       <div className="absolute bottom-[-80px] right-[-80px] w-[250px] h-[250px] rounded-full opacity-25" style={{ background: "radial-gradient(circle, #a7f3d0, transparent)" }} />
