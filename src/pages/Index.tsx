@@ -5,6 +5,7 @@ import { BookOpen, Sparkles, Send, Loader2, Bot, X, GraduationCap, Paperclip, Fi
 import { Button } from "@/components/ui/button";
 import ReactMarkdown from "react-markdown";
 import kidsSchool from "@/assets/kids-school.png";
+import { SpeakButton } from "@/components/SpeakButton";
 
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat`;
 
@@ -514,7 +515,10 @@ const Index = () => {
                         </div>
                         <div className={`flex gap-1 mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity ${m.role === "user" ? "justify-end" : "justify-start"}`}>
                           {m.role === "assistant" ? (
-                            <CopyButton text={getTextContent(m.content)} />
+                            <>
+                              <CopyButton text={getTextContent(m.content)} />
+                              <SpeakButton text={getTextContent(m.content)} isBangla={true} />
+                            </>
                           ) : (
                             <>
                               <CopyButton text={getTextContent(m.content)} />

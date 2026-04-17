@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, Loader2, CheckCircle2, XCircle, Trophy, RotateCcw, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { SpeakButton } from "@/components/SpeakButton";
 
 type Question = {
   question: string;
@@ -386,9 +387,12 @@ const Quiz = () => {
             exit={{ opacity: 0, x: -50 }}
           >
             <div className="bg-card border border-border rounded-2xl p-6 shadow-lg mb-6">
-              <p className="text-lg font-bold text-foreground font-display leading-relaxed">
-                {q.question}
-              </p>
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-lg font-bold text-foreground font-display leading-relaxed flex-1">
+                  {q.question}
+                </p>
+                <SpeakButton text={q.question} isBangla={isBangla} showLabel={false} size="md" className="shrink-0 mt-1" />
+              </div>
             </div>
 
             {/* Options */}
@@ -433,10 +437,13 @@ const Quiz = () => {
             {answered && (
               <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-4">
                 <div className="bg-card border border-border rounded-xl p-4 mb-4">
-                  <p className="text-sm text-muted-foreground">
-                    <span className="font-bold text-foreground">{isBangla ? "ব্যাখ্যা:" : "Explanation:"}</span>{" "}
-                    {q.explanation}
-                  </p>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm text-muted-foreground flex-1">
+                      <span className="font-bold text-foreground">{isBangla ? "ব্যাখ্যা:" : "Explanation:"}</span>{" "}
+                      {q.explanation}
+                    </p>
+                    <SpeakButton text={q.explanation} isBangla={isBangla} showLabel={false} className="shrink-0" />
+                  </div>
                 </div>
                 <Button
                   onClick={nextQuestion}
