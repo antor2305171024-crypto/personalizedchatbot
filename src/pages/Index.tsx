@@ -525,100 +525,166 @@ const Index = () => {
                     </motion.div>
                   )}
 
-                  {messages.map((m, i) => (
-                    <motion.div
-                      key={i}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className={`flex gap-2 ${m.role === "user" ? "justify-end" : ""}`}
-                    >
-                      {m.role === "assistant" && (
-                        <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5" style={{ background: "linear-gradient(135deg, #667eea, #764ba2)" }}>
-                          <Bot className="w-3.5 h-3.5 text-white" />
-                        </div>
-                      )}
-                      <div className="group">
-                        <div
-                          className={`rounded-2xl px-3 py-2 max-w-[80%] text-sm leading-relaxed shadow-sm ${
-                            m.role === "user"
-                              ? "rounded-tr-sm text-white"
-                              : "rounded-tl-sm bg-white text-gray-800"
-                          }`}
-                          style={m.role === "user" ? { background: "linear-gradient(135deg, #667eea, #764ba2)" } : undefined}
-                        >
-                          {m.role === "assistant" ? (
-                            <>
-                              <ReactMarkdown
-                                components={{
-                                  p: ({ children }) => <p className="mb-1 last:mb-0">{children}</p>,
-                                  strong: ({ children }) => <strong className="font-bold text-purple-700">{children}</strong>,
-                                  ul: ({ children }) => <ul className="list-disc pl-4 mb-1">{children}</ul>,
-                                  ol: ({ children }) => <ol className="list-decimal pl-4 mb-1">{children}</ol>,
-                                  li: ({ children }) => <li className="mb-0.5">{children}</li>,
-                                }}
-                              >
-                                {extractImageMarker(getTextContent(m.content)).cleanText}
-                              </ReactMarkdown>
-                              {m.imagePending && (
-                                <div className="mt-2 flex items-center gap-2 text-xs text-purple-600">
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                  <span>ছবি আঁকছি... 🎨</span>
-                                </div>
-                              )}
-                              {m.imageUrl && !m.imagePending && (
-                                <a href={m.imageUrl} target="_blank" rel="noopener noreferrer" className="block mt-2">
-                                  <img
-                                    src={m.imageUrl}
-                                    alt="AI illustration"
-                                    className="max-w-full rounded-lg border border-purple-200 shadow-sm hover:shadow-md transition-shadow"
-                                  />
-                                </a>
-                              )}
-                            </>
-                          ) : (
-                            <>
-                              {getImageUrl(m.content) && (
-                                <img src={getImageUrl(m.content)!} alt="attached" className="max-w-[200px] rounded-lg mb-1" />
-                              )}
-                              {getTextContent(m.content)}
-                            </>
-                          )}
-                        </div>
-                        <div className={`flex gap-1 mt-0.5 transition-opacity ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-                          {m.role === "assistant" ? (
-                            <>
-                              <CopyButton text={extractImageMarker(getTextContent(m.content)).cleanText} />
-                              <SpeakButton text={extractImageMarker(getTextContent(m.content)).cleanText} isBangla={true} />
-                              {!m.imagePending && (
-                                <button
-                                  onClick={() => {
-                                    const p = m.imagePrompt || extractImageMarker(getTextContent(m.content)).prompt || getTextContent(m.content).slice(0, 200);
-                                    requestImage(i, p);
+                  {messages.map((m, i) => {
+                    const rawText = getTextContent(m.content);
+                    const { cleanText: textWithoutImage } = extractImageMarker(rawText);
+                    const textContent = cleanRenderedText(textWithoutImage);
+                    const inlineSource = !m.source && m.role === "assistant"
+                      ? rawText.match(/\[SOURCE:\s*([^\]]+)\]/i)?.[1]?.trim()
+                      : null;
+                    const displaySource = m.source || inlineSource || undefined;
+
+                    return (
+                      <motion.div
+                        key={i}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className={`flex gap-2 ${m.role === "user" ? "justify-end" : ""}`}
+                      >
+                        {m.role === "assistant" && (
+                          <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5" style={{ background: "linear-gradient(135deg, #667eea, #764ba2)" }}>
+                            <Bot className="w-3.5 h-3.5 text-white" />
+                          </div>
+                        )}
+                        <div className="group">
+                          <div
+                            className={`rounded-2xl px-3 py-2 max-w-[80%] text-sm leading-relaxed shadow-sm ${
+                              m.role === "user"
+                                ? "rounded-tr-sm text-white"
+                                : "rounded-tl-sm bg-white text-gray-800"
+                            }`}
+                            style={m.role === "user" ? { background: "linear-gradient(135deg, #667eea, #764ba2)" } : undefined}
+                          >
+                            {m.role === "assistant" ? (
+                              <>
+                                <ReactMarkdown
+                                  components={{
+                                    p: ({ children }) => <p className="mb-1 last:mb-0">{children}</p>,
+                                    strong: ({ children }) => <strong className="font-bold text-purple-700">{children}</strong>,
+                                    ul: ({ children }) => <ul className="list-disc pl-4 mb-1">{children}</ul>,
+                                    ol: ({ children }) => <ol className="list-decimal pl-4 mb-1">{children}</ol>,
+                                    li: ({ children }) => <li className="mb-0.5">{children}</li>,
                                   }}
-                                  className="p-1 rounded-md hover:bg-purple-50 text-purple-500 hover:text-purple-700 transition-colors flex items-center gap-1"
-                                  title={m.imageUrl ? "আরেকটা ছবি আঁকো" : "ছবি এঁকে দাও"}
                                 >
-                                  <ImagePlus className="w-3 h-3" />
-                                  <span className="text-[10px]">{m.imageUrl ? "আরেকটা" : "ছবি আঁকো"}</span>
+                                  {textContent}
+                                </ReactMarkdown>
+                                {m.imagePending && (
+                                  <div className="mt-2 flex items-center gap-2 text-xs text-purple-600">
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    <span>ছবি আঁকছি... 🎨</span>
+                                  </div>
+                                )}
+                                {m.imageUrl && !m.imagePending && (
+                                  <a href={m.imageUrl} target="_blank" rel="noopener noreferrer" className="block mt-2">
+                                    <img
+                                      src={m.imageUrl}
+                                      alt="AI illustration"
+                                      className="max-w-full rounded-lg border border-purple-200 shadow-sm hover:shadow-md transition-shadow"
+                                    />
+                                  </a>
+                                )}
+                                {displaySource && (
+                                  <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-purple-50 border border-purple-200 px-2.5 py-1 text-[11px] text-purple-700">
+                                    <span>📖</span>
+                                    <span className="font-medium">{displaySource}</span>
+                                  </div>
+                                )}
+                                {!m.detailed && !m.detailedLoading && textContent && !textContent.startsWith("❌") && (
+                                  <button
+                                    onClick={() => requestDetailed(i)}
+                                    className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-medium text-purple-700 hover:bg-purple-100 transition-colors"
+                                  >
+                                    <Sparkles className="w-3 h-3" />
+                                    <span>বিস্তারিত বলুন</span>
+                                  </button>
+                                )}
+                                {m.detailedLoading && !m.detailed && (
+                                  <div className="mt-2 flex items-center gap-2 text-xs text-purple-600">
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    <span>বিস্তারিত লেখা হচ্ছে...</span>
+                                  </div>
+                                )}
+                                {m.detailed && (
+                                  <div className="mt-3 border-t border-purple-100 pt-3">
+                                    <div className="mb-2 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-purple-700">
+                                      <Sparkles className="w-3 h-3" />
+                                      <span>বিস্তারিত</span>
+                                    </div>
+                                    <ReactMarkdown
+                                      components={{
+                                        p: ({ children }) => <p className="mb-1 last:mb-0">{children}</p>,
+                                        strong: ({ children }) => <strong className="font-bold text-purple-700">{children}</strong>,
+                                        ul: ({ children }) => <ul className="list-disc pl-4 mb-1">{children}</ul>,
+                                        ol: ({ children }) => <ol className="list-decimal pl-4 mb-1">{children}</ol>,
+                                        li: ({ children }) => <li className="mb-0.5">{children}</li>,
+                                      }}
+                                    >
+                                      {m.detailed}
+                                    </ReactMarkdown>
+                                    {m.detailedLoading && (
+                                      <div className="mt-1 flex items-center gap-1 text-xs text-purple-600">
+                                        <Loader2 className="w-3 h-3 animate-spin" />
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                                {m.detailedError && (
+                                  <div className="mt-2 text-xs text-red-500">
+                                    ❌ {m.detailedError}
+                                    <button
+                                      onClick={() => requestDetailed(i)}
+                                      className="ml-2 underline hover:no-underline"
+                                    >
+                                      আবার চেষ্টা করো
+                                    </button>
+                                  </div>
+                                )}
+                              </>
+                            ) : (
+                              <>
+                                {getImageUrl(m.content) && (
+                                  <img src={getImageUrl(m.content)!} alt="attached" className="max-w-[200px] rounded-lg mb-1" />
+                                )}
+                                {rawText}
+                              </>
+                            )}
+                          </div>
+                          <div className={`flex gap-1 mt-0.5 transition-opacity ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+                            {m.role === "assistant" ? (
+                              <>
+                                <CopyButton text={textContent} />
+                                <SpeakButton text={textContent} isBangla={true} />
+                                {!m.imagePending && (
+                                  <button
+                                    onClick={() => {
+                                      const p = m.imagePrompt || extractImageMarker(rawText).prompt || textContent.slice(0, 200);
+                                      requestImage(i, p);
+                                    }}
+                                    className="p-1 rounded-md hover:bg-purple-50 text-purple-500 hover:text-purple-700 transition-colors flex items-center gap-1"
+                                    title={m.imageUrl ? "আরেকটা ছবি আঁকো" : "ছবি এঁকে দাও"}
+                                  >
+                                    <ImagePlus className="w-3 h-3" />
+                                    <span className="text-[10px]">{m.imageUrl ? "আরেকটা" : "ছবি আঁকো"}</span>
+                                  </button>
+                                )}
+                              </>
+                            ) : (
+                              <>
+                                <CopyButton text={rawText} />
+                                <button
+                                  onClick={() => setInput(rawText)}
+                                  className="p-1 rounded-md hover:bg-white/20 text-white/60 hover:text-white transition-colors"
+                                  title="Edit"
+                                >
+                                  <Pencil className="w-3 h-3" />
                                 </button>
-                              )}
-                            </>
-                          ) : (
-                            <>
-                              <CopyButton text={getTextContent(m.content)} />
-                              <button
-                                onClick={() => setInput(getTextContent(m.content))}
-                                className="p-1 rounded-md hover:bg-white/20 text-white/60 hover:text-white transition-colors"
-                                title="Edit"
-                              >
-                                <Pencil className="w-3 h-3" />
-                              </button>
-                            </>
-                          )}
+                              </>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    </motion.div>
-                  ))}
+                      </motion.div>
+                    );
+                  })}
 
                   {isLoading && messages[messages.length - 1]?.role === "user" && <TypingDots />}
                   <div ref={scrollRef} />
