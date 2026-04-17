@@ -96,7 +96,7 @@ export default {
         },
         "bounce-slow": {
           "0%, 100%": { transform: "translateY(0)" },
-          "50%": { transform: "translateY(-20px)" },
+          "50%": { transform: "translateY(-6px)" },
         },
         "sparkle": {
           "0%, 100%": { opacity: "1", transform: "scale(1)" },
