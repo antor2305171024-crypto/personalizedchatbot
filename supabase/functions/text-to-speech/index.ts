@@ -11,9 +11,9 @@ function hasBangla(text: string): boolean {
   return /[\u0980-\u09FF]/.test(text);
 }
 
-// Voices: Sarah for English, Matilda for Bangla (handles Indic scripts more naturally in multilingual_v2)
+// Voices: Sarah for English, Liam (male) for Bangla — clearer pronunciation for kids
 const VOICE_ENGLISH = "EXAVITQu4vr4xnSDxMaL"; // Sarah
-const VOICE_BANGLA = "XrExE9yKIg1WjnnlVkGX";  // Matilda - softer, clearer Bangla pronunciation
+const VOICE_BANGLA = "TX3LPaxmHKxFdv7VOQHJ";  // Liam - male voice, clearer Bangla
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -62,11 +62,11 @@ Deno.serve(async (req) => {
           // For English: a bit more expressive
           voice_settings: isBanglaText
             ? {
-                stability: 0.85,
-                similarity_boost: 0.9,
-                style: 0.0,
+                stability: 0.75,
+                similarity_boost: 0.85,
+                style: 0.15,
                 use_speaker_boost: true,
-                speed: 0.88,
+                speed: 0.9,
               }
             : {
                 stability: 0.55,
