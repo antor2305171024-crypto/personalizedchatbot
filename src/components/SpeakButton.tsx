@@ -22,29 +22,47 @@ function detectLang(text: string): "bn-BD" | "en-US" {
 }
 
 const FEMALE_HINTS =
-  /female|woman|girl|sarah|lily|alice|matilda|samantha|victoria|karen|tessa|google.*female|zira|hazel|susan|fiona|moira/i;
+  /female|woman|girl|sarah|lily|alice|matilda|samantha|victoria|karen|tessa|google.*female|zira|hazel|susan|fiona|moira|kanya|raveena/i;
 
+// Try to find a voice for the requested locale; if none, fall back to ANY available voice
 function pickVoice(
   voices: SpeechSynthesisVoice[],
   lang: "bn-BD" | "en-US"
-): SpeechSynthesisVoice | null {
-  if (!voices.length) return null;
-  const langPrefix = lang.split("-")[0];
+): { voice: SpeechSynthesisVoice | null; matchedLang: boolean } {
+  if (!voices.length) return { voice: null, matchedLang: false };
+  const langPrefix = lang.split("-")[0]; // "bn" or "en"
+
   const exact = voices.filter((v) =>
     v.lang.toLowerCase().startsWith(lang.toLowerCase())
   );
   const sameLang = voices.filter((v) =>
     v.lang.toLowerCase().startsWith(langPrefix)
   );
-  return (
+
+  // Indian Bangla (bn-IN) is acceptable fallback for Bangla
+  const indianBangla =
+    langPrefix === "bn"
+      ? voices.filter((v) => v.lang.toLowerCase().startsWith("bn"))
+      : [];
+
+  const matched =
     exact.find((v) => FEMALE_HINTS.test(v.name)) ||
     exact[0] ||
     sameLang.find((v) => FEMALE_HINTS.test(v.name)) ||
     sameLang[0] ||
+    indianBangla.find((v) => FEMALE_HINTS.test(v.name)) ||
+    indianBangla[0];
+
+  if (matched) return { voice: matched, matchedLang: true };
+
+  // FALLBACK: use any English/female voice (will sound off but at least audible)
+  const fallback =
+    voices.find((v) => v.lang.toLowerCase().startsWith("en") && FEMALE_HINTS.test(v.name)) ||
+    voices.find((v) => v.lang.toLowerCase().startsWith("en")) ||
     voices.find((v) => FEMALE_HINTS.test(v.name)) ||
-    voices[0] ||
-    null
-  );
+    voices[0];
+
+  return { voice: fallback || null, matchedLang: false };
 }
 
 type Props = {
