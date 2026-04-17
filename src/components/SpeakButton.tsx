@@ -22,29 +22,47 @@ function detectLang(text: string): "bn-BD" | "en-US" {
 }
 
 const FEMALE_HINTS =
-  /female|woman|girl|sarah|lily|alice|matilda|samantha|victoria|karen|tessa|google.*female|zira|hazel|susan|fiona|moira/i;
+  /female|woman|girl|sarah|lily|alice|matilda|samantha|victoria|karen|tessa|google.*female|zira|hazel|susan|fiona|moira|kanya|raveena/i;
 
+// Try to find a voice for the requested locale; if none, fall back to ANY available voice
 function pickVoice(
   voices: SpeechSynthesisVoice[],
   lang: "bn-BD" | "en-US"
-): SpeechSynthesisVoice | null {
-  if (!voices.length) return null;
-  const langPrefix = lang.split("-")[0];
+): { voice: SpeechSynthesisVoice | null; matchedLang: boolean } {
+  if (!voices.length) return { voice: null, matchedLang: false };
+  const langPrefix = lang.split("-")[0]; // "bn" or "en"
+
   const exact = voices.filter((v) =>
     v.lang.toLowerCase().startsWith(lang.toLowerCase())
   );
   const sameLang = voices.filter((v) =>
     v.lang.toLowerCase().startsWith(langPrefix)
   );
-  return (
+
+  // Indian Bangla (bn-IN) is acceptable fallback for Bangla
+  const indianBangla =
+    langPrefix === "bn"
+      ? voices.filter((v) => v.lang.toLowerCase().startsWith("bn"))
+      : [];
+
+  const matched =
     exact.find((v) => FEMALE_HINTS.test(v.name)) ||
     exact[0] ||
     sameLang.find((v) => FEMALE_HINTS.test(v.name)) ||
     sameLang[0] ||
+    indianBangla.find((v) => FEMALE_HINTS.test(v.name)) ||
+    indianBangla[0];
+
+  if (matched) return { voice: matched, matchedLang: true };
+
+  // FALLBACK: use any English/female voice (will sound off but at least audible)
+  const fallback =
+    voices.find((v) => v.lang.toLowerCase().startsWith("en") && FEMALE_HINTS.test(v.name)) ||
+    voices.find((v) => v.lang.toLowerCase().startsWith("en")) ||
     voices.find((v) => FEMALE_HINTS.test(v.name)) ||
-    voices[0] ||
-    null
-  );
+    voices[0];
+
+  return { voice: fallback || null, matchedLang: false };
 }
 
 type Props = {
@@ -104,19 +122,45 @@ export const SpeakButton = ({
     utter.volume = 1;
 
     const assign = () => {
-      const voice = pickVoice(synth.getVoices(), lang);
-      if (voice) utter.voice = voice;
+      const allVoices = synth.getVoices();
+      const { voice, matchedLang } = pickVoice(allVoices, lang);
+      if (voice) {
+        utter.voice = voice;
+        // If we couldn't find a matching language voice, override locale to the fallback voice's lang
+        if (!matchedLang) utter.lang = voice.lang;
+      }
+      console.log("[SpeakButton]", {
+        requestedLang: lang,
+        chosenVoice: voice?.name,
+        chosenVoiceLang: voice?.lang,
+        matchedLang,
+        totalVoices: allVoices.length,
+      });
       utter.onend = () => {
         setIsPlaying(false);
         utterRef.current = null;
       };
-      utter.onerror = () => {
+      utter.onerror = (e) => {
+        console.error("[SpeakButton] error:", e);
         setIsPlaying(false);
         utterRef.current = null;
       };
       utterRef.current = utter;
       setIsPlaying(true);
       synth.speak(utter);
+
+      // Show one-time hint if no Bangla voice was found and Bangla was requested
+      if (lang === "bn-BD" && !matchedLang) {
+        const seen = sessionStorage.getItem("bn_voice_warned");
+        if (!seen) {
+          sessionStorage.setItem("bn_voice_warned", "1");
+          setTimeout(() => {
+            alert(
+              "আপনার device এ Bangla voice নেই। ইংরেজি accent এ পড়া হচ্ছে।\n\nবাংলা voice পেতে:\n• Android: Settings → Language → Add Bangla\n• Windows: Settings → Time & Language → Speech → Add Bangla\n• iPhone: Settings → Accessibility → Spoken Content → Voices → বাংলা"
+            );
+          }, 100);
+        }
+      }
     };
 
     if (synth.getVoices().length === 0) {
