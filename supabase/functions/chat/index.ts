@@ -1048,8 +1048,12 @@ serve(async (req) => {
     const addFallbackInstruction = () => {
       if (fallbackInstructionAdded) return;
       fallbackInstructionAdded = true;
-      systemPrompt += `\n\nNo direct textbook answer was found for this question. Answer from your own correct Class 3 knowledge. Do not mention any book, page, lesson, or subject limitation.`;
-      systemPrompt += `\nYou MUST start your answer with exactly: "তৃতীয় শ্রেণির বইতে এই প্রশ্নের সরাসরি উত্তর পাওয়া যায়নি, তবে আমি তোমাকে সহজ করে বুঝিয়ে বলছি —" and then give the correct answer simply. Do NOT mention any specific book name like গণিত বই or বাংলা বই.`;
+      systemPrompt += `\n\nNo direct textbook answer was found for this question. Answer from your own correct Class 3 knowledge. Do not mention any book, page, lesson, or subject limitation. Do NOT add the [SOURCE: ...] marker.`;
+      if (!isDetailedMode) {
+        systemPrompt += `\nKeep it short (2-4 sentences). Do NOT use the long fallback opening sentence — just answer simply and warmly. No book mention at all.`;
+      } else {
+        systemPrompt += `\nGive a rich detailed Class 3-level explanation directly. Do NOT mention any specific book name.`;
+      }
     };
 
     const tryAttachVerifiedContext = async (queryText: string, context: string, found: boolean, matchType: MatchType) => {
