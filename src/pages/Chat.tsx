@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Send, Loader2, Bot, User, Sparkles, Paperclip, X, FileText, Image as ImageIcon, Menu, Plus, MessageSquare, X as XIcon, MoreVertical, Trash2, Copy, Check, Pencil } from "lucide-react";
+import { ArrowLeft, Send, Loader2, Bot, User, Sparkles, Paperclip, X, FileText, Image as ImageIcon, Menu, Plus, MessageSquare, X as XIcon, MoreVertical, Trash2, Copy, Check, Pencil, ImagePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -9,7 +9,21 @@ import ReactMarkdown from "react-markdown";
 import { supabase } from "@/integrations/supabase/client";
 
 type MessageContent = string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
-type Msg = { role: "user" | "assistant"; content: MessageContent };
+type Msg = {
+  role: "user" | "assistant";
+  content: MessageContent;
+  imageUrl?: string;        // AI-generated illustration URL (assistant only)
+  imagePending?: boolean;   // true while generation in flight
+  imagePrompt?: string;     // extracted marker prompt (for manual retry)
+};
+
+const IMAGE_MARKER_RE = /\[GENERATE_IMAGE:\s*([^\]]+)\]\s*$/i;
+
+function extractImageMarker(text: string): { cleanText: string; prompt: string | null } {
+  const m = text.match(IMAGE_MARKER_RE);
+  if (!m) return { cleanText: text, prompt: null };
+  return { cleanText: text.replace(IMAGE_MARKER_RE, "").trimEnd(), prompt: m[1].trim() };
+}
 
 type AttachedFile = {
   name: string;
@@ -251,11 +265,43 @@ const Chat = () => {
     loadAllSessions();
   }, [subject, version, loadAllSessions]);
 
-  const saveMessage = useCallback(async (role: string, content: string) => {
+  const saveMessage = useCallback(async (role: string, content: string, imageUrl?: string | null) => {
     if (!sessionId) return;
-    await supabase.from("chat_messages").insert({ session_id: sessionId, role, content });
+    await supabase.from("chat_messages").insert({ session_id: sessionId, role, content, image_url: imageUrl ?? null });
     await supabase.from("chat_sessions").update({ updated_at: new Date().toISOString() }).eq("id", sessionId);
   }, [sessionId]);
+
+  // Helper: call generate-image edge function and update the assistant message
+  const requestImage = useCallback(async (msgIndex: number, prompt: string) => {
+    setMessages((prev) => prev.map((m, i) => i === msgIndex ? { ...m, imagePending: true, imagePrompt: prompt } : m));
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-image", {
+        body: { prompt, sessionId, subject },
+      });
+      if (error) throw error;
+      const url = (data as { imageUrl?: string; error?: string })?.imageUrl;
+      if (!url) throw new Error((data as { error?: string })?.error || "No image URL");
+
+      setMessages((prev) => prev.map((m, i) => i === msgIndex ? { ...m, imageUrl: url, imagePending: false } : m));
+
+      // Persist image_url against the latest assistant DB row in this session
+      if (sessionId) {
+        const { data: rows } = await supabase
+          .from("chat_messages")
+          .select("id")
+          .eq("session_id", sessionId)
+          .eq("role", "assistant")
+          .order("created_at", { ascending: false })
+          .limit(1);
+        if (rows && rows[0]) {
+          await supabase.from("chat_messages").update({ image_url: url }).eq("id", rows[0].id);
+        }
+      }
+    } catch (e) {
+      console.error("Image generation failed:", e);
+      setMessages((prev) => prev.map((m, i) => i === msgIndex ? { ...m, imagePending: false } : m));
+    }
+  }, [sessionId, subject]);
 
   useEffect(() => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -334,12 +380,16 @@ const Chat = () => {
 
     const { data: msgs } = await supabase
       .from("chat_messages")
-      .select("role, content")
+      .select("role, content, image_url")
       .eq("session_id", sid)
       .order("created_at", { ascending: true });
 
     if (msgs && msgs.length > 0) {
-      setMessages(msgs.map((m) => ({ role: m.role as "user" | "assistant", content: m.content })));
+      setMessages(msgs.map((m) => {
+        const base: Msg = { role: m.role as "user" | "assistant", content: m.content };
+        if (m.role === "assistant" && m.image_url) base.imageUrl = m.image_url as string;
+        return base;
+      }));
     }
     setIsRestoringHistory(false);
   };
@@ -414,8 +464,29 @@ const Chat = () => {
         onDone: () => {
           setIsLoading(false);
           if (assistantSoFar) {
-            saveMessage("assistant", assistantSoFar);
+            const { cleanText, prompt: imgPrompt } = extractImageMarker(assistantSoFar);
+
+            setMessages((prev) => {
+              const out = [...prev];
+              const lastIdx = out.length - 1;
+              if (out[lastIdx]?.role === "assistant") {
+                out[lastIdx] = { ...out[lastIdx], content: cleanText, imagePrompt: imgPrompt ?? undefined };
+              }
+              return out;
+            });
+
+            saveMessage("assistant", cleanText);
             loadAllSessions();
+
+            if (imgPrompt) {
+              setMessages((prev) => {
+                const lastIdx = prev.length - 1;
+                if (prev[lastIdx]?.role === "assistant") {
+                  requestImage(lastIdx, imgPrompt);
+                }
+                return prev;
+              });
+            }
           }
         },
         onError: (e) => {
@@ -672,8 +743,29 @@ const Chat = () => {
                       }`}
                     >
                       {msg.role === "assistant" ? (
-                        <div className="prose prose-sm max-w-none text-foreground font-body [&_p]:mb-2 [&_ul]:mb-2 [&_ol]:mb-2 [&_li]:mb-1">
-                          <ReactMarkdown>{textContent}</ReactMarkdown>
+                        <div className="space-y-2">
+                          <div className="prose prose-sm max-w-none text-foreground font-body [&_p]:mb-2 [&_ul]:mb-2 [&_ol]:mb-2 [&_li]:mb-1">
+                            <ReactMarkdown>{textContent}</ReactMarkdown>
+                          </div>
+                          {/* AI-generated illustration */}
+                          {msg.imagePending && (
+                            <div className="mt-2 rounded-xl border border-dashed border-border bg-muted/30 px-3 py-4 flex items-center gap-2 text-muted-foreground">
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <span className="text-xs font-body">
+                                {isBangla ? "✨ ছবি আঁকা হচ্ছে..." : "✨ Drawing illustration..."}
+                              </span>
+                            </div>
+                          )}
+                          {msg.imageUrl && !msg.imagePending && (
+                            <a href={msg.imageUrl} target="_blank" rel="noopener noreferrer" className="block mt-2">
+                              <img
+                                src={msg.imageUrl}
+                                alt={isBangla ? "AI আঁকা ছবি" : "AI illustration"}
+                                className="rounded-xl border border-border w-full max-w-md object-contain bg-white hover:opacity-95 transition-opacity"
+                                loading="lazy"
+                              />
+                            </a>
+                          )}
                         </div>
                       ) : (
                         <div>
@@ -698,6 +790,21 @@ const Chat = () => {
                           title="Edit"
                         >
                           <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      {msg.role === "assistant" && !msg.imagePending && (
+                        <button
+                          onClick={() => {
+                            const p = msg.imagePrompt || textContent.slice(0, 200);
+                            requestImage(i, p);
+                          }}
+                          className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
+                          title={isBangla ? (msg.imageUrl ? "আরেকটা ছবি আঁকো" : "ছবি এঁকে দাও") : (msg.imageUrl ? "Draw another" : "Draw image")}
+                        >
+                          <ImagePlus className="w-3.5 h-3.5" />
+                          <span className="text-[10px] font-body">
+                            {isBangla ? (msg.imageUrl ? "আরেকটা" : "ছবি আঁকো") : (msg.imageUrl ? "Another" : "Draw")}
+                          </span>
                         </button>
                       )}
                     </div>
