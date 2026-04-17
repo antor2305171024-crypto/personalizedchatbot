@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Volume2, VolumeX } from "lucide-react";
+import { Volume2, VolumeX, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "@/hooks/use-toast";
 
 // Strip markdown / emoji-heavy chars so TTS reads cleanly
 function cleanForSpeech(text: string): string {
@@ -14,57 +16,6 @@ function cleanForSpeech(text: string): string {
     .trim();
 }
 
-// Detect dominant script: Bangla vs Latin → choose proper voice locale
-function detectLang(text: string): "bn-BD" | "en-US" {
-  const bnChars = (text.match(/[\u0980-\u09FF]/g) || []).length;
-  const enChars = (text.match(/[A-Za-z]/g) || []).length;
-  return bnChars >= enChars ? "bn-BD" : "en-US";
-}
-
-const FEMALE_HINTS =
-  /female|woman|girl|sarah|lily|alice|matilda|samantha|victoria|karen|tessa|google.*female|zira|hazel|susan|fiona|moira|kanya|raveena/i;
-
-// Try to find a voice for the requested locale; if none, fall back to ANY available voice
-function pickVoice(
-  voices: SpeechSynthesisVoice[],
-  lang: "bn-BD" | "en-US"
-): { voice: SpeechSynthesisVoice | null; matchedLang: boolean } {
-  if (!voices.length) return { voice: null, matchedLang: false };
-  const langPrefix = lang.split("-")[0]; // "bn" or "en"
-
-  const exact = voices.filter((v) =>
-    v.lang.toLowerCase().startsWith(lang.toLowerCase())
-  );
-  const sameLang = voices.filter((v) =>
-    v.lang.toLowerCase().startsWith(langPrefix)
-  );
-
-  // Indian Bangla (bn-IN) is acceptable fallback for Bangla
-  const indianBangla =
-    langPrefix === "bn"
-      ? voices.filter((v) => v.lang.toLowerCase().startsWith("bn"))
-      : [];
-
-  const matched =
-    exact.find((v) => FEMALE_HINTS.test(v.name)) ||
-    exact[0] ||
-    sameLang.find((v) => FEMALE_HINTS.test(v.name)) ||
-    sameLang[0] ||
-    indianBangla.find((v) => FEMALE_HINTS.test(v.name)) ||
-    indianBangla[0];
-
-  if (matched) return { voice: matched, matchedLang: true };
-
-  // FALLBACK: use any English/female voice (will sound off but at least audible)
-  const fallback =
-    voices.find((v) => v.lang.toLowerCase().startsWith("en") && FEMALE_HINTS.test(v.name)) ||
-    voices.find((v) => v.lang.toLowerCase().startsWith("en")) ||
-    voices.find((v) => FEMALE_HINTS.test(v.name)) ||
-    voices[0];
-
-  return { voice: fallback || null, matchedLang: false };
-}
-
 type Props = {
   text: string;
   isBangla?: boolean;
@@ -73,6 +24,9 @@ type Props = {
   showLabel?: boolean;
   size?: "sm" | "md";
 };
+
+// Cache audio per text so re-clicks are instant
+const audioCache = new Map<string, string>();
 
 export const SpeakButton = ({
   text,
@@ -83,27 +37,42 @@ export const SpeakButton = ({
   size = "sm",
 }: Props) => {
   const [isPlaying, setIsPlaying] = useState(false);
-  const utterRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const stop = useCallback(() => {
-    if (typeof window !== "undefined" && window.speechSynthesis) {
-      window.speechSynthesis.cancel();
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
     }
-    utterRef.current = null;
     setIsPlaying(false);
   }, []);
 
   useEffect(() => () => stop(), [stop]);
 
-  const handleSpeak = () => {
-    if (typeof window === "undefined" || !window.speechSynthesis) {
-      alert(
-        isBangla
-          ? "আপনার ব্রাউজার voice support করে না"
-          : "Your browser does not support speech"
-      );
-      return;
-    }
+  const playFromUrl = (url: string) => {
+    const audio = new Audio(url);
+    audioRef.current = audio;
+    audio.onended = () => {
+      setIsPlaying(false);
+      audioRef.current = null;
+    };
+    audio.onerror = () => {
+      setIsPlaying(false);
+      audioRef.current = null;
+      toast({
+        title: isBangla ? "Audio play হচ্ছে না" : "Audio failed",
+        variant: "destructive",
+      });
+    };
+    setIsPlaying(true);
+    audio.play().catch((err) => {
+      console.error("[SpeakButton] play error:", err);
+      setIsPlaying(false);
+    });
+  };
+
+  const handleSpeak = async () => {
     if (isPlaying) {
       stop();
       return;
@@ -111,69 +80,42 @@ export const SpeakButton = ({
     const cleaned = cleanForSpeech(text);
     if (!cleaned) return;
 
-    const synth = window.speechSynthesis;
-    synth.cancel();
+    // Use cached audio if available
+    const cached = audioCache.get(cleaned);
+    if (cached) {
+      playFromUrl(cached);
+      return;
+    }
 
-    const lang = detectLang(cleaned);
-    const utter = new SpeechSynthesisUtterance(cleaned);
-    utter.lang = lang;
-    utter.rate = 0.9;
-    utter.pitch = 1.15;
-    utter.volume = 1;
-
-    const assign = () => {
-      const allVoices = synth.getVoices();
-      const { voice, matchedLang } = pickVoice(allVoices, lang);
-      if (voice) {
-        utter.voice = voice;
-        // If we couldn't find a matching language voice, override locale to the fallback voice's lang
-        if (!matchedLang) utter.lang = voice.lang;
-      }
-      console.log("[SpeakButton]", {
-        requestedLang: lang,
-        chosenVoice: voice?.name,
-        chosenVoiceLang: voice?.lang,
-        matchedLang,
-        totalVoices: allVoices.length,
+    setIsLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("text-to-speech", {
+        body: { text: cleaned },
       });
-      utter.onend = () => {
-        setIsPlaying(false);
-        utterRef.current = null;
-      };
-      utter.onerror = (e) => {
-        console.error("[SpeakButton] error:", e);
-        setIsPlaying(false);
-        utterRef.current = null;
-      };
-      utterRef.current = utter;
-      setIsPlaying(true);
-      synth.speak(utter);
 
-      // Show one-time hint if no Bangla voice was found and Bangla was requested
-      if (lang === "bn-BD" && !matchedLang) {
-        const seen = sessionStorage.getItem("bn_voice_warned");
-        if (!seen) {
-          sessionStorage.setItem("bn_voice_warned", "1");
-          setTimeout(() => {
-            alert(
-              "আপনার device এ Bangla voice নেই। ইংরেজি accent এ পড়া হচ্ছে।\n\nবাংলা voice পেতে:\n• Android: Settings → Language → Add Bangla\n• Windows: Settings → Time & Language → Speech → Add Bangla\n• iPhone: Settings → Accessibility → Spoken Content → Voices → বাংলা"
-            );
-          }, 100);
-        }
-      }
-    };
+      if (error) throw error;
+      if (!data?.audioContent) throw new Error("No audio returned");
 
-    if (synth.getVoices().length === 0) {
-      const handler = () => {
-        synth.onvoiceschanged = null;
-        assign();
-      };
-      synth.onvoiceschanged = handler;
-      setTimeout(() => {
-        if (!utterRef.current) assign();
-      }, 300);
-    } else {
-      assign();
+      // Convert base64 to blob URL
+      const binary = atob(data.audioContent);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const blob = new Blob([bytes], { type: "audio/mpeg" });
+      const url = URL.createObjectURL(blob);
+      audioCache.set(cleaned, url);
+
+      playFromUrl(url);
+    } catch (e) {
+      console.error("[SpeakButton] TTS error:", e);
+      toast({
+        title: isBangla ? "Voice আনতে problem" : "Voice failed",
+        description: isBangla
+          ? "একটু পরে আবার try করো"
+          : "Please try again",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -182,36 +124,33 @@ export const SpeakButton = ({
   return (
     <button
       onClick={handleSpeak}
+      disabled={isLoading}
       className={cn(
-        "p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-primary transition-colors flex items-center gap-1",
+        "p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-primary transition-colors flex items-center gap-1 disabled:opacity-60",
         className
       )}
       title={
         isPlaying
-          ? isBangla
-            ? "থামাও"
-            : "Stop"
-          : isBangla
-          ? "শুনো"
-          : "Listen"
+          ? isBangla ? "থামাও" : "Stop"
+          : isBangla ? "শুনো" : "Listen"
       }
       aria-label={isPlaying ? "Stop speaking" : "Listen"}
       type="button"
     >
-      {isPlaying ? (
+      {isLoading ? (
+        <Loader2 className={cn(iconSize, "animate-spin", iconClassName)} />
+      ) : isPlaying ? (
         <VolumeX className={cn(iconSize, "text-primary", iconClassName)} />
       ) : (
         <Volume2 className={cn(iconSize, iconClassName)} />
       )}
       {showLabel && (
         <span className="text-[10px] font-body">
-          {isPlaying
-            ? isBangla
-              ? "থামাও"
-              : "Stop"
-            : isBangla
-            ? "শুনো"
-            : "Listen"}
+          {isLoading
+            ? isBangla ? "লোডিং..." : "Loading..."
+            : isPlaying
+            ? isBangla ? "থামাও" : "Stop"
+            : isBangla ? "শুনো" : "Listen"}
         </span>
       )}
     </button>
