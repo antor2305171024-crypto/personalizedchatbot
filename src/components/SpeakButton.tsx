@@ -129,7 +129,10 @@ export const SpeakButton = ({
     <button
       onClick={handleSpeak}
       className={cn(
-        "p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-primary transition-colors flex items-center gap-1",
+        "p-1 rounded-md transition-all duration-200 flex items-center gap-1 hover:scale-110",
+        isPlaying
+          ? "bg-kid-cyan/20 text-kid-cyan animate-pulse ring-2 ring-kid-cyan/40"
+          : "text-muted-foreground hover:bg-kid-cyan/10 hover:text-kid-cyan",
         className
       )}
       title={
@@ -141,12 +144,12 @@ export const SpeakButton = ({
       type="button"
     >
       {isPlaying ? (
-        <VolumeX className={cn(iconSize, "text-primary", iconClassName)} />
+        <VolumeX className={cn(iconSize, "text-kid-cyan animate-wiggle", iconClassName)} />
       ) : (
-        <Volume2 className={cn(iconSize, iconClassName)} />
+        <Volume2 className={cn(iconSize, "transition-transform group-hover:scale-110", iconClassName)} />
       )}
       {showLabel && (
-        <span className="text-[10px] font-body">
+        <span className={cn("text-[10px] font-body font-semibold", isPlaying && "text-kid-cyan")}>
           {isPlaying
             ? isBanglaProp ? "থামাও" : "Stop"
             : isBanglaProp ? "শুনো" : "Listen"}
