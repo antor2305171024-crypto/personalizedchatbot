@@ -712,7 +712,7 @@ const Index = () => {
                                   </a>
                                 )}
                                 {displaySource && (
-                                  <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-purple-50 border border-purple-200 px-2.5 py-1 text-[11px] text-purple-700">
+                                  <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-kid-cyan/10 border border-kid-cyan/30 px-2.5 py-1 text-[11px] text-kid-cyan">
                                     <span>📖</span>
                                     <span className="font-medium">{displaySource}</span>
                                   </div>
@@ -720,7 +720,7 @@ const Index = () => {
                                 {!m.detailed && !m.detailedLoading && textContent && !textContent.startsWith("❌") && (
                                   <button
                                     onClick={() => requestDetailed(i)}
-                                    className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-medium text-purple-700 hover:bg-purple-100 transition-colors"
+                                    className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-kid-cyan/30 bg-kid-cyan/10 px-3 py-1.5 text-xs font-medium text-kid-cyan hover:bg-kid-cyan/20 transition-colors"
                                   >
                                     <Sparkles className="w-3 h-3" />
                                     <span>বিস্তারিত বলুন</span>
