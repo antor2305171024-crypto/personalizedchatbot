@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Volume2, VolumeX, Loader2 } from "lucide-react";
+import { Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 
 // Strip markdown / emoji-heavy chars so TTS reads cleanly
@@ -16,6 +15,10 @@ function cleanForSpeech(text: string): string {
     .trim();
 }
 
+function hasBangla(text: string): boolean {
+  return /[\u0980-\u09FF]/.test(text);
+}
+
 type Props = {
   text: string;
   isBangla?: boolean;
@@ -25,98 +28,99 @@ type Props = {
   size?: "sm" | "md";
 };
 
-// Cache audio per text so re-clicks are instant
-const audioCache = new Map<string, string>();
+// Pick the best available voice for a language
+function pickVoice(voices: SpeechSynthesisVoice[], lang: string): SpeechSynthesisVoice | null {
+  if (!voices.length) return null;
+  const langLower = lang.toLowerCase();
+  // Exact match first (e.g. bn-BD, bn-IN)
+  let v = voices.find((x) => x.lang.toLowerCase() === langLower);
+  if (v) return v;
+  // Prefix match (e.g. "bn")
+  const prefix = langLower.split("-")[0];
+  v = voices.find((x) => x.lang.toLowerCase().startsWith(prefix));
+  if (v) return v;
+  return null;
+}
 
 export const SpeakButton = ({
   text,
-  isBangla = true,
+  isBangla: isBanglaProp = true,
   className,
   iconClassName,
   showLabel = true,
   size = "sm",
 }: Props) => {
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const utterRef = useRef<SpeechSynthesisUtterance | null>(null);
 
   const stop = useCallback(() => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.currentTime = 0;
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
     }
+    utterRef.current = null;
     setIsPlaying(false);
   }, []);
 
+  // Cleanup on unmount
   useEffect(() => () => stop(), [stop]);
 
-  const playFromUrl = (url: string) => {
-    const audio = new Audio(url);
-    audioRef.current = audio;
-    audio.onended = () => {
-      setIsPlaying(false);
-      audioRef.current = null;
-    };
-    audio.onerror = () => {
-      setIsPlaying(false);
-      audioRef.current = null;
-      toast({
-        title: isBangla ? "Audio play হচ্ছে না" : "Audio failed",
-        variant: "destructive",
-      });
-    };
-    setIsPlaying(true);
-    audio.play().catch((err) => {
-      console.error("[SpeakButton] play error:", err);
-      setIsPlaying(false);
-    });
-  };
+  // Preload voices (some browsers load them async)
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.speechSynthesis) return;
+    const sv = window.speechSynthesis;
+    sv.getVoices();
+    const handler = () => sv.getVoices();
+    sv.addEventListener?.("voiceschanged", handler);
+    return () => sv.removeEventListener?.("voiceschanged", handler);
+  }, []);
 
-  const handleSpeak = async () => {
+  const handleSpeak = () => {
     if (isPlaying) {
       stop();
       return;
     }
-    const cleaned = cleanForSpeech(text);
-    if (!cleaned) return;
 
-    // Use cached audio if available
-    const cached = audioCache.get(cleaned);
-    if (cached) {
-      playFromUrl(cached);
+    if (typeof window === "undefined" || !window.speechSynthesis) {
+      toast({
+        title: isBanglaProp ? "Voice support নেই" : "Voice not supported",
+        description: isBanglaProp
+          ? "তোমার browser এতে support করে না"
+          : "Your browser doesn't support speech",
+        variant: "destructive",
+      });
       return;
     }
 
-    setIsLoading(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("text-to-speech", {
-        body: { text: cleaned },
-      });
+    const cleaned = cleanForSpeech(text);
+    if (!cleaned) return;
 
-      if (error) throw error;
-      if (!data?.audioContent) throw new Error("No audio returned");
+    const sv = window.speechSynthesis;
+    sv.cancel(); // clear any queued speech
 
-      // Convert base64 to blob URL
-      const binary = atob(data.audioContent);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      const blob = new Blob([bytes], { type: "audio/mpeg" });
-      const url = URL.createObjectURL(blob);
-      audioCache.set(cleaned, url);
+    const utter = new SpeechSynthesisUtterance(cleaned);
+    const isBn = hasBangla(cleaned);
+    utter.lang = isBn ? "bn-BD" : "en-US";
+    utter.rate = isBn ? 0.9 : 1.0;
+    utter.pitch = 1.0;
+    utter.volume = 1.0;
 
-      playFromUrl(url);
-    } catch (e) {
-      console.error("[SpeakButton] TTS error:", e);
-      toast({
-        title: isBangla ? "Voice আনতে problem" : "Voice failed",
-        description: isBangla
-          ? "একটু পরে আবার try করো"
-          : "Please try again",
-        variant: "destructive",
-      });
-    } finally {
-      setIsLoading(false);
-    }
+    const voices = sv.getVoices();
+    const voice = pickVoice(voices, utter.lang);
+    if (voice) utter.voice = voice;
+
+    utter.onend = () => {
+      setIsPlaying(false);
+      utterRef.current = null;
+    };
+    utter.onerror = (ev) => {
+      console.error("[SpeakButton] speech error:", ev);
+      setIsPlaying(false);
+      utterRef.current = null;
+    };
+
+    utterRef.current = utter;
+    setIsPlaying(true);
+    sv.speak(utter);
   };
 
   const iconSize = size === "md" ? "w-4 h-4" : "w-3.5 h-3.5";
@@ -124,33 +128,28 @@ export const SpeakButton = ({
   return (
     <button
       onClick={handleSpeak}
-      disabled={isLoading}
       className={cn(
-        "p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-primary transition-colors flex items-center gap-1 disabled:opacity-60",
+        "p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-primary transition-colors flex items-center gap-1",
         className
       )}
       title={
         isPlaying
-          ? isBangla ? "থামাও" : "Stop"
-          : isBangla ? "শুনো" : "Listen"
+          ? isBanglaProp ? "থামাও" : "Stop"
+          : isBanglaProp ? "শুনো" : "Listen"
       }
       aria-label={isPlaying ? "Stop speaking" : "Listen"}
       type="button"
     >
-      {isLoading ? (
-        <Loader2 className={cn(iconSize, "animate-spin", iconClassName)} />
-      ) : isPlaying ? (
+      {isPlaying ? (
         <VolumeX className={cn(iconSize, "text-primary", iconClassName)} />
       ) : (
         <Volume2 className={cn(iconSize, iconClassName)} />
       )}
       {showLabel && (
         <span className="text-[10px] font-body">
-          {isLoading
-            ? isBangla ? "লোডিং..." : "Loading..."
-            : isPlaying
-            ? isBangla ? "থামাও" : "Stop"
-            : isBangla ? "শুনো" : "Listen"}
+          {isPlaying
+            ? isBanglaProp ? "থামাও" : "Stop"
+            : isBanglaProp ? "শুনো" : "Listen"}
         </span>
       )}
     </button>
