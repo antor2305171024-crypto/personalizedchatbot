@@ -134,9 +134,9 @@ function readTextFile(file: File): Promise<string> {
 }
 
 async function streamChat({
-  messages, subject, onDelta, onDone, onError,
+  messages, subject, mode, onDelta, onDone, onError,
 }: {
-  messages: Msg[]; subject: string;
+  messages: Msg[]; subject: string; mode?: "detailed";
   onDelta: (t: string) => void; onDone: () => void; onError: (e: string) => void;
 }) {
   const resp = await fetch(CHAT_URL, {
@@ -145,7 +145,7 @@ async function streamChat({
       "Content-Type": "application/json",
       Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
     },
-    body: JSON.stringify({ messages, subject }),
+    body: JSON.stringify({ messages, subject, mode }),
   });
 
   if (!resp.ok) {
