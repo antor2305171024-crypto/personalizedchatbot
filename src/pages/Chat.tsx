@@ -843,6 +843,56 @@ const Chat = () => {
                               />
                             </a>
                           )}
+                          {/* Source badge */}
+                          {msg.source && (
+                            <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-[11px] font-body">
+                              <span>📖</span>
+                              <span className="font-medium">{msg.source}</span>
+                            </div>
+                          )}
+                          {/* Bistarito Bolun (Tell me more) */}
+                          {!msg.detailed && !msg.detailedLoading && textContent && !textContent.startsWith("❌") && (
+                            <button
+                              onClick={() => requestDetailed(i)}
+                              className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-kid-purple/15 to-kid-pink/15 hover:from-kid-purple/25 hover:to-kid-pink/25 border border-kid-purple/30 text-kid-purple text-xs font-medium font-body transition-all"
+                            >
+                              <Sparkles className="w-3 h-3" />
+                              {isBangla ? "বিস্তারিত বলুন" : "Tell me more"}
+                            </button>
+                          )}
+                          {msg.detailedLoading && !msg.detailed && (
+                            <div className="mt-2 flex items-center gap-2 text-muted-foreground text-xs font-body">
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                              {isBangla ? "বিস্তারিত লেখা হচ্ছে..." : "Writing details..."}
+                            </div>
+                          )}
+                          {msg.detailed && (
+                            <div className="mt-3 pt-3 border-t border-dashed border-border">
+                              <div className="flex items-center gap-1.5 mb-2 text-[11px] font-medium text-kid-purple font-body uppercase tracking-wide">
+                                <Sparkles className="w-3 h-3" />
+                                {isBangla ? "বিস্তারিত" : "Details"}
+                              </div>
+                              <div className="prose prose-sm max-w-none text-foreground/90 font-body [&_p]:mb-2 [&_ul]:mb-2 [&_ol]:mb-2 [&_li]:mb-1">
+                                <ReactMarkdown>{msg.detailed}</ReactMarkdown>
+                              </div>
+                              {msg.detailedLoading && (
+                                <div className="flex items-center gap-1 text-muted-foreground text-xs font-body mt-1">
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                </div>
+                              )}
+                            </div>
+                          )}
+                          {msg.detailedError && (
+                            <div className="mt-2 text-xs text-destructive font-body">
+                              ❌ {msg.detailedError}
+                              <button
+                                onClick={() => requestDetailed(i)}
+                                className="ml-2 underline hover:no-underline"
+                              >
+                                {isBangla ? "আবার চেষ্টা করো" : "Retry"}
+                              </button>
+                            </div>
+                          )}
                         </div>
                       ) : (
                         <div>
