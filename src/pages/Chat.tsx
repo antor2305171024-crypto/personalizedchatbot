@@ -16,14 +16,25 @@ type Msg = {
   imageUrl?: string;        // AI-generated illustration URL (assistant only)
   imagePending?: boolean;   // true while generation in flight
   imagePrompt?: string;     // extracted marker prompt (for manual retry)
+  source?: string;          // parsed [SOURCE: ...] badge text
+  detailed?: string;        // streamed detailed answer when user clicks "বিস্তারিত বলুন"
+  detailedLoading?: boolean;
+  detailedError?: string;
 };
 
 const IMAGE_MARKER_RE = /\[GENERATE_IMAGE:\s*([^\]]+)\]\s*$/i;
+const SOURCE_MARKER_RE = /\[SOURCE:\s*([^\]]+)\]/i;
 
 function extractImageMarker(text: string): { cleanText: string; prompt: string | null } {
   const m = text.match(IMAGE_MARKER_RE);
   if (!m) return { cleanText: text, prompt: null };
   return { cleanText: text.replace(IMAGE_MARKER_RE, "").trimEnd(), prompt: m[1].trim() };
+}
+
+function extractSourceMarker(text: string): { cleanText: string; source: string | null } {
+  const m = text.match(SOURCE_MARKER_RE);
+  if (!m) return { cleanText: text, source: null };
+  return { cleanText: text.replace(SOURCE_MARKER_RE, "").trim(), source: m[1].trim() };
 }
 
 type AttachedFile = {
@@ -123,9 +134,9 @@ function readTextFile(file: File): Promise<string> {
 }
 
 async function streamChat({
-  messages, subject, onDelta, onDone, onError,
+  messages, subject, mode, onDelta, onDone, onError,
 }: {
-  messages: Msg[]; subject: string;
+  messages: Msg[]; subject: string; mode?: "detailed";
   onDelta: (t: string) => void; onDone: () => void; onError: (e: string) => void;
 }) {
   const resp = await fetch(CHAT_URL, {
@@ -134,7 +145,7 @@ async function streamChat({
       "Content-Type": "application/json",
       Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
     },
-    body: JSON.stringify({ messages, subject }),
+    body: JSON.stringify({ messages, subject, mode }),
   });
 
   if (!resp.ok) {
@@ -304,6 +315,64 @@ const Chat = () => {
     }
   }, [sessionId, subject]);
 
+  // Helper: ask AI for a detailed expansion of an existing short answer
+  const requestDetailed = useCallback(async (msgIndex: number) => {
+    let priorMessages: Msg[] = [];
+    setMessages((prev) => {
+      priorMessages = prev.slice(0, msgIndex + 1).map((m) => ({
+        role: m.role,
+        content: m.content,
+      }));
+      return prev.map((m, i) =>
+        i === msgIndex ? { ...m, detailedLoading: true, detailedError: undefined, detailed: "" } : m
+      );
+    });
+
+    const followUp: Msg = {
+      role: "user",
+      content: isBangla
+        ? "এই উত্তরটা আরও বিস্তারিত করে বুঝিয়ে বলো — উদাহরণ, ধাপে ধাপে ব্যাখ্যা সহ।"
+        : "Please explain this answer in more detail — with examples and step-by-step breakdown.",
+    };
+
+    let detailedSoFar = "";
+    try {
+      await streamChat({
+        messages: [...priorMessages, followUp],
+        subject,
+        mode: "detailed",
+        onDelta: (chunk) => {
+          detailedSoFar += chunk;
+          setMessages((prev) =>
+            prev.map((m, i) => (i === msgIndex ? { ...m, detailed: detailedSoFar } : m))
+          );
+        },
+        onDone: () => {
+          const { cleanText: noImg } = extractImageMarker(detailedSoFar);
+          const { cleanText } = extractSourceMarker(noImg);
+          setMessages((prev) =>
+            prev.map((m, i) =>
+              i === msgIndex ? { ...m, detailed: cleanText, detailedLoading: false } : m
+            )
+          );
+        },
+        onError: (e) => {
+          setMessages((prev) =>
+            prev.map((m, i) =>
+              i === msgIndex ? { ...m, detailedLoading: false, detailedError: e } : m
+            )
+          );
+        },
+      });
+    } catch {
+      setMessages((prev) =>
+        prev.map((m, i) =>
+          i === msgIndex ? { ...m, detailedLoading: false, detailedError: "Network error" } : m
+        )
+      );
+    }
+  }, [subject, isBangla]);
+
   useEffect(() => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
@@ -465,13 +534,20 @@ const Chat = () => {
         onDone: () => {
           setIsLoading(false);
           if (assistantSoFar) {
-            const { cleanText, prompt: imgPrompt } = extractImageMarker(assistantSoFar);
+            // Order: image marker extracted from end first, then source marker from remainder
+            const { cleanText: noImg, prompt: imgPrompt } = extractImageMarker(assistantSoFar);
+            const { cleanText, source } = extractSourceMarker(noImg);
 
             setMessages((prev) => {
               const out = [...prev];
               const lastIdx = out.length - 1;
               if (out[lastIdx]?.role === "assistant") {
-                out[lastIdx] = { ...out[lastIdx], content: cleanText, imagePrompt: imgPrompt ?? undefined };
+                out[lastIdx] = {
+                  ...out[lastIdx],
+                  content: cleanText,
+                  imagePrompt: imgPrompt ?? undefined,
+                  source: source ?? undefined,
+                };
               }
               return out;
             });
@@ -766,6 +842,56 @@ const Chat = () => {
                                 loading="lazy"
                               />
                             </a>
+                          )}
+                          {/* Source badge */}
+                          {msg.source && (
+                            <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-[11px] font-body">
+                              <span>📖</span>
+                              <span className="font-medium">{msg.source}</span>
+                            </div>
+                          )}
+                          {/* Bistarito Bolun (Tell me more) */}
+                          {!msg.detailed && !msg.detailedLoading && textContent && !textContent.startsWith("❌") && (
+                            <button
+                              onClick={() => requestDetailed(i)}
+                              className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-kid-purple/15 to-kid-pink/15 hover:from-kid-purple/25 hover:to-kid-pink/25 border border-kid-purple/30 text-kid-purple text-xs font-medium font-body transition-all"
+                            >
+                              <Sparkles className="w-3 h-3" />
+                              {isBangla ? "বিস্তারিত বলুন" : "Tell me more"}
+                            </button>
+                          )}
+                          {msg.detailedLoading && !msg.detailed && (
+                            <div className="mt-2 flex items-center gap-2 text-muted-foreground text-xs font-body">
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                              {isBangla ? "বিস্তারিত লেখা হচ্ছে..." : "Writing details..."}
+                            </div>
+                          )}
+                          {msg.detailed && (
+                            <div className="mt-3 pt-3 border-t border-dashed border-border">
+                              <div className="flex items-center gap-1.5 mb-2 text-[11px] font-medium text-kid-purple font-body uppercase tracking-wide">
+                                <Sparkles className="w-3 h-3" />
+                                {isBangla ? "বিস্তারিত" : "Details"}
+                              </div>
+                              <div className="prose prose-sm max-w-none text-foreground/90 font-body [&_p]:mb-2 [&_ul]:mb-2 [&_ol]:mb-2 [&_li]:mb-1">
+                                <ReactMarkdown>{msg.detailed}</ReactMarkdown>
+                              </div>
+                              {msg.detailedLoading && (
+                                <div className="flex items-center gap-1 text-muted-foreground text-xs font-body mt-1">
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                </div>
+                              )}
+                            </div>
+                          )}
+                          {msg.detailedError && (
+                            <div className="mt-2 text-xs text-destructive font-body">
+                              ❌ {msg.detailedError}
+                              <button
+                                onClick={() => requestDetailed(i)}
+                                className="ml-2 underline hover:no-underline"
+                              >
+                                {isBangla ? "আবার চেষ্টা করো" : "Retry"}
+                              </button>
+                            </div>
                           )}
                         </div>
                       ) : (

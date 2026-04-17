@@ -1001,18 +1001,59 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { messages, subject } = await req.json();
+    const { messages, subject, mode } = await req.json();
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
+    const isDetailedMode = mode === "detailed";
     let systemPrompt = subjectSystemPrompts[subject] || subjectSystemPrompts.all || subjectSystemPrompts.math;
+
+    // ============ ANSWER LENGTH MODE ============
+    if (isDetailedMode) {
+      systemPrompt += `
+
+📖 DETAILED MODE (বিস্তারিত মোড) — VERY IMPORTANT:
+- The student already saw a short answer and clicked "বিস্তারিত বলুন" to know more.
+- Now give a FULL, RICH, detailed explanation of the same topic.
+- Include: examples, step-by-step breakdown, real-life situations, fun facts, and encouragement.
+- Use emojis 🎉🍎✨ and child-friendly tone.
+- DO NOT include the [SOURCE: ...] marker in detailed mode.
+- DO NOT include [GENERATE_IMAGE: ...] marker in detailed mode.
+- Just give the rich detailed teaching content. Length: 6-15 sentences depending on topic.`;
+    } else {
+      systemPrompt += `
+
+⚡ SHORT ANSWER MODE (সংক্ষিপ্ত উত্তর মোড) — অত্যন্ত গুরুত্বপূর্ণ:
+- Give ONLY a SHORT, TO-THE-POINT answer in 2-4 sentences MAX.
+- Just the direct answer + minimal context. NO long explanations, NO step-by-step, NO multiple examples.
+- Student will click "বিস্তারিত বলুন" button to see details. So don't overload now.
+
+📍 SOURCE MARKER RULE — MANDATORY (must add at the very end on its own line):
+- If the answer comes DIRECTLY from the textbook (page label like [বইয়ের পৃষ্ঠা: X] or [পাঠ: X] is in the reference), add EXACTLY:
+  [SOURCE: পাঠ X • পৃষ্ঠা Y]
+  (use the actual numbers from labels; if only page available: [SOURCE: পৃষ্ঠা Y]; if only lesson: [SOURCE: পাঠ X])
+- If textbook reference is attached but no specific page/lesson labels exist, but the topic matches a chapter, add:
+  [SOURCE: অধ্যায়: <chapter or topic name>]
+- If NO textbook reference at all, do NOT add the SOURCE marker.
+- The marker must be on its own line at the very end (after [GENERATE_IMAGE: ...] if that exists, marker comes BEFORE the image marker).
+- Order at end: ...short answer text...\\n[SOURCE: ...]\\n[GENERATE_IMAGE: ...]
+- NEVER mention "PDF page", NEVER guess numbers — only use what's in labels.
+
+🚫 In SHORT MODE, override the earlier "সম্পূর্ণ উত্তর দাও" rule — keep it brief. Full detail only on user request.`;
+    }
+    // ============================================
+
     let hasDirectTextbookReference = false;
     let fallbackInstructionAdded = false;
     const addFallbackInstruction = () => {
       if (fallbackInstructionAdded) return;
       fallbackInstructionAdded = true;
-      systemPrompt += `\n\nNo direct textbook answer was found for this question. Answer from your own correct Class 3 knowledge. Do not mention any book, page, lesson, or subject limitation.`;
-      systemPrompt += `\nYou MUST start your answer with exactly: "তৃতীয় শ্রেণির বইতে এই প্রশ্নের সরাসরি উত্তর পাওয়া যায়নি, তবে আমি তোমাকে সহজ করে বুঝিয়ে বলছি —" and then give the correct answer simply. Do NOT mention any specific book name like গণিত বই or বাংলা বই.`;
+      systemPrompt += `\n\nNo direct textbook answer was found for this question. Answer from your own correct Class 3 knowledge. Do not mention any book, page, lesson, or subject limitation. Do NOT add the [SOURCE: ...] marker.`;
+      if (!isDetailedMode) {
+        systemPrompt += `\nKeep it short (2-4 sentences). Do NOT use the long fallback opening sentence — just answer simply and warmly. No book mention at all.`;
+      } else {
+        systemPrompt += `\nGive a rich detailed Class 3-level explanation directly. Do NOT mention any specific book name.`;
+      }
     };
 
     const tryAttachVerifiedContext = async (queryText: string, context: string, found: boolean, matchType: MatchType) => {
@@ -1033,13 +1074,13 @@ serve(async (req) => {
 
 SOURCE VALIDATION RULES:
 - If textbook reference is attached below, it means the system found a direct answer or a close topical match in the uploaded books.
-- In that case, you MUST use the reference and mention the book page/lesson labels that are present.
-- If the reference covers only part of the topic, finish the answer with your own correct Class 3 explanation.
+- In that case, you MUST use the reference and mention the book page/lesson labels that are present (in SHORT mode, via the [SOURCE: ...] marker at the end).
+- If the reference covers only part of the topic, briefly cover the rest from your own correct Class 3 knowledge.
 - Only mention a page number when you see [বইয়ের পৃষ্ঠা: X].
 - Only mention a lesson when you see [পাঠ: X]. If that label is missing, do not guess any lesson.
-- If NO textbook reference is attached below, you MUST start your answer with: "তৃতীয় শ্রেণির বইতে এই প্রশ্নের সরাসরি উত্তর পাওয়া যায়নি, তবে আমি তোমাকে সহজ করে বুঝিয়ে বলছি —" then give the correct answer.
-- NEVER say "গণিত বইয়ে নেই" or "বাংলা বইয়ে নেই" — just use the generic phrase above.
-- NEVER give a half answer; always finish the topic properly.`;
+- If NO textbook reference is attached, just answer simply (in SHORT mode: 2-4 sentences, no book mention, no SOURCE marker).
+- NEVER say "গণিত বইয়ে নেই" or "বাংলা বইয়ে নেই".
+- In DETAILED mode, give a thorough explanation. In SHORT mode, stay strictly to-the-point.`;
 
     const lastUserMsg = [...messages].reverse().find((m: any) => m.role === "user");
     if (lastUserMsg && getAllBookIds(subject).length > 0) {
