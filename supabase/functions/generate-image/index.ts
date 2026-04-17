@@ -7,21 +7,49 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-const SYSTEM_STYLE = `You are creating educational illustrations for a Class 3 (তৃতীয় শ্রেণি) Bangladeshi student's textbook companion. 
+// Detect if prompt contains Bangla text
+function hasBangla(text: string): boolean {
+  return /[\u0980-\u09FF]/.test(text);
+}
 
-CRITICAL STYLE RULES — MUST FOLLOW:
-- Style: Clean, colorful Bangladeshi NCTB (National Curriculum and Textbook Board) Class 3 textbook illustration style
-- Look like the official Bangladesh Class 3 Math/Bangla/English textbook pages
-- Use simple flat colors: pastel pink, yellow, green, blue, orange backgrounds
-- Use clear black borders for tables/boxes
-- For math: use proper place-value tables (শ-দ-এ for শতক-দশক-একক) with red dashed vertical lines separating columns
-- Use Bangla numerals (০১২৩৪৫৬৭৮৯) when the question is in Bangla
-- Add small colored explanation boxes (yellow/green/pink) with text labels
-- Show step-by-step visual flow with arrows between boxes
-- Keep text minimal, large and child-friendly
-- White or very light background
-- NO photorealism, NO 3D, NO complex shading — pure flat textbook illustration
-- Aspect ratio: landscape (wider than tall) like a textbook page section`;
+const BASE_STYLE = `Create a clean, colorful educational illustration in the exact style of a Bangladesh NCTB (National Curriculum and Textbook Board) Class 3 textbook page.
+
+VISUAL STYLE:
+- Flat 2D vector illustration, NO 3D, NO photorealism, NO complex shading
+- Soft pastel background (light pink, yellow, green, blue, or cream)
+- Bold black outlines for objects, tables, and boxes
+- Bright friendly colors that appeal to 8-year-old children
+- Clean white space, uncluttered composition
+- Landscape orientation (wider than tall) like a textbook page section
+- Cartoon characters with big eyes and warm smiles when showing kids
+- Use cheerful objects: fruits, flowers, animals, toys, school items`;
+
+const TEXT_RULES_BANGLA = `
+
+⚠️ CRITICAL TEXT ACCURACY RULES (অত্যন্ত গুরুত্বপূর্ণ):
+- You MUST render every Bangla letter PERFECTLY — no missing matras (া ি ী ু ূ ে ৈ ো ৌ), no broken juktoborno (যুক্তবর্ণ), no garbled glyphs
+- Use Bangla numerals: ০ ১ ২ ৩ ৪ ৫ ৬ ৭ ৮ ৯ (NEVER mix with 0123456789 in a Bangla diagram)
+- Use proper Bangla typography — like SolaimanLipi, Kalpurush, or Nikosh fonts
+- Spell every word EXACTLY as given in the prompt — do NOT invent, abbreviate, or misspell
+- For place-value tables: use শতক (hundreds), দশক (tens), একক (units) — spelled exactly like this
+- If you cannot render Bangla text accurately, USE FEWER TEXT LABELS and rely more on visual symbols
+- Keep text labels SHORT (1-3 words max per label)
+- Make every text label LARGE and CLEAR — readable at thumbnail size
+
+REPEAT: Bangla spelling MUST be 100% accurate. Better to have ONE correct word than ten misspelled ones.`;
+
+const TEXT_RULES_ENGLISH = `
+
+⚠️ CRITICAL TEXT ACCURACY RULES:
+- Render every English word with PERFECT spelling — no typos, no missing letters
+- Use clean readable sans-serif font (like Arial, Comic Sans, or similar child-friendly font)
+- Use Western numerals: 0 1 2 3 4 5 6 7 8 9
+- Spell every word EXACTLY as given — do NOT invent or abbreviate
+- Keep text labels SHORT (1-3 words max)
+- Make labels LARGE and CLEAR — readable at thumbnail size
+- If unsure about a word, USE FEWER labels and rely on visual symbols
+
+REPEAT: English spelling MUST be 100% accurate.`;
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -39,10 +67,25 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
-    const fullPrompt = `${SYSTEM_STYLE}\n\nNow create an illustration for this Class 3 ${subject || ""} concept:\n${prompt}`;
+    const isBangla = hasBangla(prompt);
+    const textRules = isBangla ? TEXT_RULES_BANGLA : TEXT_RULES_ENGLISH;
 
-    console.log("[generate-image] Generating for prompt:", prompt.slice(0, 100));
+    const fullPrompt = `${BASE_STYLE}${textRules}
 
+SUBJECT: Class 3 ${subject || "general"}
+
+WHAT TO ILLUSTRATE:
+${prompt}
+
+FINAL CHECK before generating:
+1. Every text label is spelled correctly (${isBangla ? "Bangla" : "English"})
+2. The diagram clearly teaches the concept
+3. Style matches NCTB Class 3 textbook
+4. No gibberish text, no fake letters`;
+
+    console.log("[generate-image] Generating for prompt:", prompt.slice(0, 100), "isBangla:", isBangla);
+
+    // Use Gemini 3 Flash Image Preview (Nano Banana 2) — pro-level quality, much better text rendering
     const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -50,7 +93,7 @@ serve(async (req) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash-image",
+        model: "google/gemini-3.1-flash-image-preview",
         messages: [{ role: "user", content: fullPrompt }],
         modalities: ["image", "text"],
       }),
