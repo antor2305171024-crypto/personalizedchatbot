@@ -5,6 +5,7 @@ import { BookOpen, Sparkles, Send, Loader2, Bot, X, GraduationCap, Paperclip, Fi
 import { Button } from "@/components/ui/button";
 import ReactMarkdown from "react-markdown";
 import kidsSchool from "@/assets/kids-school.png";
+import landingBg from "@/assets/landing-bg.png";
 import { SpeakButton } from "@/components/SpeakButton";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -422,7 +423,14 @@ const Index = () => {
   ];
 
   return (
-    <div className="h-screen relative overflow-hidden flex flex-col" style={{ background: "linear-gradient(135deg, #f5f0ff 0%, #e8f4f8 40%, #fef6e4 100%)" }}>
+    <div className="h-screen relative overflow-hidden flex flex-col">
+      {/* Blurred background image */}
+      <div
+        className="absolute inset-0 -z-10 bg-cover bg-center scale-110"
+        style={{ backgroundImage: `url(${landingBg})`, filter: "blur(14px) saturate(1.05)" }}
+      />
+      {/* Soft overlay for readability */}
+      <div className="absolute inset-0 -z-10 bg-gradient-to-br from-white/55 via-white/40 to-white/55" />
       {/* Decorative circles */}
       <div className="absolute top-[-100px] left-[-100px] w-[300px] h-[300px] rounded-full opacity-30" style={{ background: "radial-gradient(circle, #c4b5fd, transparent)" }} />
       <div className="absolute bottom-[-80px] right-[-80px] w-[250px] h-[250px] rounded-full opacity-25" style={{ background: "radial-gradient(circle, #a7f3d0, transparent)" }} />
