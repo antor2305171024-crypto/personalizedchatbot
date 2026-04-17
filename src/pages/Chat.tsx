@@ -1,12 +1,13 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Send, Loader2, Bot, User, Sparkles, Paperclip, X, FileText, Image as ImageIcon, Menu, Plus, MessageSquare, X as XIcon, MoreVertical, Trash2, Copy, Check, Pencil, ImagePlus, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, Send, Loader2, Bot, User, Sparkles, Paperclip, X, FileText, Image as ImageIcon, Menu, Plus, MessageSquare, X as XIcon, MoreVertical, Trash2, Copy, Check, Pencil, ImagePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import ReactMarkdown from "react-markdown";
 import { supabase } from "@/integrations/supabase/client";
+import { SpeakButton } from "@/components/SpeakButton";
 
 type MessageContent = string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
 type Msg = {
@@ -59,120 +60,6 @@ const CopyButton = ({ text }: { text: string }) => {
   return (
     <button onClick={handleCopy} className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors" title="Copy">
       {copied ? <Check className="w-3.5 h-3.5 text-green-500" /> : <Copy className="w-3.5 h-3.5" />}
-    </button>
-  );
-};
-
-// Strip markdown / emoji-heavy chars so TTS reads cleanly
-function cleanForSpeech(text: string): string {
-  return text
-    .replace(/```[\s\S]*?```/g, " ")           // code blocks
-    .replace(/`([^`]+)`/g, "$1")                // inline code
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")       // images
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")    // links
-    .replace(/[*_~#>]+/g, " ")                   // md symbols
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-// Detect dominant script: Bangla vs Latin → choose proper voice locale
-function detectLang(text: string): "bn-BD" | "en-US" {
-  const bnChars = (text.match(/[\u0980-\u09FF]/g) || []).length;
-  const enChars = (text.match(/[A-Za-z]/g) || []).length;
-  return bnChars >= enChars ? "bn-BD" : "en-US";
-}
-
-// Pick the best available female voice for the requested locale
-function pickVoice(voices: SpeechSynthesisVoice[], lang: "bn-BD" | "en-US"): SpeechSynthesisVoice | null {
-  if (!voices.length) return null;
-  const langPrefix = lang.split("-")[0];
-
-  // Prefer exact lang match + female-sounding name
-  const femaleHints = /female|woman|girl|sarah|lily|alice|matilda|samantha|victoria|karen|tessa|google.*female|zira|hazel|susan|fiona|moira/i;
-
-  const exact = voices.filter((v) => v.lang.toLowerCase().startsWith(lang.toLowerCase()));
-  const sameLang = voices.filter((v) => v.lang.toLowerCase().startsWith(langPrefix));
-
-  return (
-    exact.find((v) => femaleHints.test(v.name)) ||
-    exact[0] ||
-    sameLang.find((v) => femaleHints.test(v.name)) ||
-    sameLang[0] ||
-    voices.find((v) => femaleHints.test(v.name)) ||
-    voices[0] ||
-    null
-  );
-}
-
-const SpeakButton = ({ text, isBangla }: { text: string; isBangla: boolean }) => {
-  const [isPlaying, setIsPlaying] = useState(false);
-  const utterRef = useRef<SpeechSynthesisUtterance | null>(null);
-
-  const stop = useCallback(() => {
-    if (typeof window !== "undefined" && window.speechSynthesis) {
-      window.speechSynthesis.cancel();
-    }
-    utterRef.current = null;
-    setIsPlaying(false);
-  }, []);
-
-  useEffect(() => () => stop(), [stop]);
-
-  const handleSpeak = () => {
-    if (typeof window === "undefined" || !window.speechSynthesis) {
-      alert(isBangla ? "আপনার ব্রাউজার voice support করে না" : "Your browser does not support speech");
-      return;
-    }
-    if (isPlaying) { stop(); return; }
-
-    const cleaned = cleanForSpeech(text);
-    if (!cleaned) return;
-
-    const synth = window.speechSynthesis;
-    synth.cancel();
-
-    const lang = detectLang(cleaned);
-    const utter = new SpeechSynthesisUtterance(cleaned);
-    utter.lang = lang;
-    utter.rate = 0.9;   // a bit slower for kids
-    utter.pitch = 1.15; // slightly higher = friendlier female tone
-    utter.volume = 1;
-
-    const assign = () => {
-      const voice = pickVoice(synth.getVoices(), lang);
-      if (voice) utter.voice = voice;
-      utter.onend = () => { setIsPlaying(false); utterRef.current = null; };
-      utter.onerror = () => { setIsPlaying(false); utterRef.current = null; };
-      utterRef.current = utter;
-      setIsPlaying(true);
-      synth.speak(utter);
-    };
-
-    // Voices may load asynchronously the first time
-    if (synth.getVoices().length === 0) {
-      const handler = () => { synth.onvoiceschanged = null; assign(); };
-      synth.onvoiceschanged = handler;
-      // safety fallback
-      setTimeout(() => { if (!utterRef.current) assign(); }, 300);
-    } else {
-      assign();
-    }
-  };
-
-  return (
-    <button
-      onClick={handleSpeak}
-      className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
-      title={isPlaying ? (isBangla ? "থামাও" : "Stop") : (isBangla ? "শুনো" : "Listen")}
-    >
-      {isPlaying ? (
-        <VolumeX className="w-3.5 h-3.5 text-primary" />
-      ) : (
-        <Volume2 className="w-3.5 h-3.5" />
-      )}
-      <span className="text-[10px] font-body">
-        {isPlaying ? (isBangla ? "থামাও" : "Stop") : (isBangla ? "শুনো" : "Listen")}
-      </span>
     </button>
   );
 };
