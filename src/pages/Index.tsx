@@ -513,7 +513,7 @@ const Index = () => {
                             </>
                           )}
                         </div>
-                        <div className={`flex gap-1 mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+                        <div className={`flex gap-1 mt-0.5 transition-opacity ${m.role === "user" ? "justify-end" : "justify-start"}`}>
                           {m.role === "assistant" ? (
                             <>
                               <CopyButton text={getTextContent(m.content)} />
